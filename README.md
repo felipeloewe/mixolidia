@@ -10,13 +10,14 @@ Mochy Music se revisó como referencia de reproductor. Su código es una app And
 
 - Biblioteca de canciones, agrupada por estilo de música
 - Catálogo de estilos y artistas, para elegirlos al crear una canción
-- Varias versiones por canción, con carga de audio
+- Varias versiones por canción, con carga de audio MP3, WAV, OGG, M4A, AAC, FLAC o WEBM
+- URL de Spotify y de YouTube para escuchar cuando todavía no hay archivo
 - Reproductor con cola
 - Playlists para escuchar
 - Setlists con nota de escenario y modo en vivo
 - Datos de ejemplo, marcados como tales, para probar sin archivos propios
 
-Los archivos de audio se guardan en la base de la aplicación, con un tope de 25 MB por versión.
+Los archivos de audio se guardan en la base de la aplicación, con un tope de 25 MB por versión. Si una canción no tiene archivo, se puede escuchar con el reproductor oficial de Spotify o de YouTube.
 
 ## Local
 

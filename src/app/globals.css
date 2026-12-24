@@ -29,6 +29,7 @@ button { cursor: pointer; }
 
 .shell { min-height: 100dvh; padding-bottom: 112px; }
 body.player-open .shell { padding-bottom: 196px; }
+body.player-embed .shell { padding-bottom: 320px; }
 .top {
   display: flex;
   justify-content: space-between;
@@ -145,6 +146,15 @@ label { display: grid; gap: 6px; color: var(--muted); font-size: 14px; }
 .player strong { display: block; }
 .player .muted { font-size: 13px; }
 .seek { width: 100%; margin-top: 8px; accent-color: var(--accent); }
+.embed {
+  width: 100%;
+  height: 152px;
+  margin-top: 8px;
+  border: 0;
+  border-radius: 12px;
+  background: #120f0d;
+}
+.player-with-embed { align-items: start; }
 
 .live {
   min-height: 100dvh;
@@ -180,6 +190,7 @@ body.live-mode .player { bottom: 12px; }
   .actions { justify-content: flex-start; }
   .player { grid-template-columns: 1fr; }
   body.player-open .shell { padding-bottom: 268px; }
+  body.player-embed .shell { padding-bottom: 420px; }
   body.player-open .live { padding-bottom: 220px; }
   body.live-mode .player {
     grid-template-columns: 1fr;

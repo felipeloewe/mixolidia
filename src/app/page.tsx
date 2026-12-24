@@ -10,6 +10,8 @@ type Work = {
   artist: string;
   style_id: string | null;
   style_name: string | null;
+  spotify_url: string;
+  youtube_url: string;
   is_sample: boolean;
   version_count: number;
   latest_version_id: string | null;
@@ -29,6 +31,8 @@ export default function LibraryPage() {
   const [title, setTitle] = useState("");
   const [styleId, setStyleId] = useState("");
   const [artistId, setArtistId] = useState("");
+  const [spotifyUrl, setSpotifyUrl] = useState("");
+  const [youtubeUrl, setYoutubeUrl] = useState("");
   const [error, setError] = useState("");
 
   async function load(q = query, style = filterStyle) {
@@ -70,7 +74,7 @@ export default function LibraryPage() {
     const response = await fetch("/api/works", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ title, artistId, styleId }),
+      body: JSON.stringify({ title, artistId, styleId, spotifyUrl, youtubeUrl }),
     });
     const data = (await response.json()) as { id?: string; error?: string };
     if (!response.ok) {
@@ -79,6 +83,8 @@ export default function LibraryPage() {
     }
     setTitle("");
     setArtistId("");
+    setSpotifyUrl("");
+    setYoutubeUrl("");
     await load();
   }
 
@@ -125,6 +131,15 @@ export default function LibraryPage() {
             ))}
           </select>
         </label>
+        <label>
+          URL de Spotify
+          <input value={spotifyUrl} onChange={(event) => setSpotifyUrl(event.target.value)} placeholder="https://open.spotify.com/track/..." />
+        </label>
+        <label>
+          URL de YouTube
+          <input value={youtubeUrl} onChange={(event) => setYoutubeUrl(event.target.value)} placeholder="https://www.youtube.com/watch?v=..." />
+        </label>
+        <p className="muted">Si todavía no hay archivo, Mixolidia reproduce desde ese enlace.</p>
         {error ? <p className="muted">{error}</p> : null}
         <button className="btn" type="submit">Guardar canción</button>
       </form>
@@ -172,15 +187,28 @@ export default function LibraryPage() {
                   <button
                     className="btn"
                     type="button"
-                    disabled={!work.latest_version_id}
+                    disabled={!work.latest_version_id && !work.spotify_url && !work.youtube_url}
                     onClick={() => {
-                      if (!work.latest_version_id || !work.latest_version_name) return;
+                      if (work.latest_version_id && work.latest_version_name) {
+                        player.playQueue([
+                          {
+                            versionId: work.latest_version_id,
+                            title: work.title,
+                            versionName: work.latest_version_name,
+                            artist: work.artist,
+                          },
+                        ]);
+                        return;
+                      }
+                      if (!work.spotify_url && !work.youtube_url) return;
                       player.playQueue([
                         {
-                          versionId: work.latest_version_id,
+                          versionId: null,
                           title: work.title,
-                          versionName: work.latest_version_name,
+                          versionName: work.spotify_url ? "Spotify" : "YouTube",
                           artist: work.artist,
+                          spotifyUrl: work.spotify_url,
+                          youtubeUrl: work.youtube_url,
                         },
                       ]);
                     }}

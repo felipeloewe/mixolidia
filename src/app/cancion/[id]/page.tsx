@@ -21,6 +21,8 @@ type Work = {
   style_id: string | null;
   style_name: string | null;
   notes: string;
+  spotify_url: string;
+  youtube_url: string;
   is_sample: boolean;
   versions: Version[];
 };
@@ -42,6 +44,9 @@ export default function WorkPage() {
   const [styleId, setStyleId] = useState("");
   const [artistId, setArtistId] = useState("");
   const [catalogError, setCatalogError] = useState("");
+  const [spotifyUrl, setSpotifyUrl] = useState("");
+  const [youtubeUrl, setYoutubeUrl] = useState("");
+  const [linkError, setLinkError] = useState("");
 
   async function load() {
     const response = await fetch(`/api/works/${params.id}`);
@@ -53,6 +58,8 @@ export default function WorkPage() {
     setWork(data.work);
     setStyleId(data.work.style_id ?? "");
     setArtistId(data.work.artist_id ?? "");
+    setSpotifyUrl(data.work.spotify_url ?? "");
+    setYoutubeUrl(data.work.youtube_url ?? "");
     await loadArtists(data.work.style_id ?? "");
   }
 
@@ -83,6 +90,23 @@ export default function WorkPage() {
     const data = (await response.json()) as { error?: string };
     if (!response.ok) {
       setCatalogError(data.error ?? "No se pudo guardar el artista y el estilo.");
+      return;
+    }
+    await load();
+  }
+
+  async function saveLinks(event: FormEvent) {
+    event.preventDefault();
+    if (!work) return;
+    setLinkError("");
+    const response = await fetch(`/api/works/${work.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ spotifyUrl, youtubeUrl }),
+    });
+    const data = (await response.json()) as { error?: string };
+    if (!response.ok) {
+      setLinkError(data.error ?? "No se pudieron guardar los enlaces.");
       return;
     }
     await load();
@@ -164,9 +188,44 @@ export default function WorkPage() {
         <button className="btn" type="submit">Guardar artista y estilo</button>
       </form>
 
+      <form className="card form" onSubmit={saveLinks}>
+        <h2>Spotify y YouTube</h2>
+        <p className="muted">Si la canción todavía no tiene archivo, Escuchar usa estos enlaces.</p>
+        <label>
+          URL de Spotify
+          <input value={spotifyUrl} onChange={(event) => setSpotifyUrl(event.target.value)} placeholder="https://open.spotify.com/track/..." />
+        </label>
+        <label>
+          URL de YouTube
+          <input value={youtubeUrl} onChange={(event) => setYoutubeUrl(event.target.value)} placeholder="https://www.youtube.com/watch?v=..." />
+        </label>
+        {linkError ? <p className="muted">{linkError}</p> : null}
+        <button className="btn" type="submit">Guardar enlaces</button>
+        {work.versions.length === 0 && (work.spotify_url || work.youtube_url) ? (
+          <button
+            className="ghost"
+            type="button"
+            onClick={() =>
+              player.playQueue([
+                {
+                  versionId: null,
+                  title: work.title,
+                  versionName: work.spotify_url ? "Spotify" : "YouTube",
+                  artist: work.artist,
+                  spotifyUrl: work.spotify_url,
+                  youtubeUrl: work.youtube_url,
+                },
+              ])
+            }
+          >
+            Escuchar desde el enlace
+          </button>
+        ) : null}
+      </form>
+
       <form className="card form" onSubmit={upload}>
         <h2>Subir una versión</h2>
-        <p className="muted">Demo, ensayo, acústica, en vivo u otra toma de esta misma canción.</p>
+        <p className="muted">Demo, ensayo, acústica, en vivo u otra toma. Formatos: MP3, WAV, OGG, M4A, AAC, FLAC y WEBM, hasta 25 MB.</p>
         <label>
           Nombre de la versión
           <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Ensayo del martes" />

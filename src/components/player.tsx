@@ -1,12 +1,15 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { spotifyEmbedUrl, youtubeEmbedUrl } from "@/lib/links";
 
 export type Track = {
-  versionId: string;
+  versionId: string | null;
   title: string;
   versionName: string;
   artist: string;
+  spotifyUrl?: string;
+  youtubeUrl?: string;
 };
 
 type PlayerApi = {
@@ -27,6 +30,12 @@ export function usePlayer() {
   return value;
 }
 
+function embedFor(track: Track, source: "spotify" | "youtube") {
+  if (source === "spotify" && track.spotifyUrl) return spotifyEmbedUrl(track.spotifyUrl);
+  if (source === "youtube" && track.youtubeUrl) return youtubeEmbedUrl(track.youtubeUrl);
+  return null;
+}
+
 export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const queueRef = useRef<Track[]>([]);
@@ -36,17 +45,33 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
   const [duration, setDuration] = useState(0);
+  const [source, setSource] = useState<"spotify" | "youtube">("spotify");
 
   const current = queue[index] ?? null;
+  const external = Boolean(current && !current.versionId);
+  const embed = current && external ? embedFor(current, source) ?? embedFor(current, source === "spotify" ? "youtube" : "spotify") : null;
 
   useEffect(() => {
     document.body.classList.toggle("player-open", Boolean(current));
-    return () => document.body.classList.remove("player-open");
-  }, [current]);
+    document.body.classList.toggle("player-embed", Boolean(embed));
+    return () => {
+      document.body.classList.remove("player-open");
+      document.body.classList.remove("player-embed");
+    };
+  }, [current, embed]);
 
   function load(track: Track, autoplay: boolean) {
     const audio = audioRef.current;
     if (!audio) return;
+    if (!track.versionId) {
+      audio.pause();
+      audio.removeAttribute("src");
+      setPlaying(false);
+      setProgress(0);
+      setDuration(0);
+      setSource(track.spotifyUrl ? "spotify" : "youtube");
+      return;
+    }
     audio.src = `/api/versions/${track.versionId}/audio`;
     if (autoplay) {
       void audio.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
@@ -95,7 +120,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       },
       toggle() {
         const audio = audioRef.current;
-        if (!audio || !current) return;
+        if (!audio || !current || !current.versionId) return;
         if (audio.paused) {
           void audio.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
         } else {
@@ -125,36 +150,54 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     <PlayerContext.Provider value={api}>
       {children}
       {current ? (
-        <div className="player">
+        <div className={embed ? "player player-with-embed" : "player"}>
           <div>
             <strong>{current.title}</strong>
             <div className="muted">
               {current.versionName}
               {current.artist ? ` · ${current.artist}` : ""}
             </div>
-            <input
-              className="seek"
-              type="range"
-              min={0}
-              max={duration || 0}
-              step={0.1}
-              value={Math.min(progress, duration || 0)}
-              aria-label="Avance de la canción"
-              onChange={(event) => {
-                const audio = audioRef.current;
-                if (!audio) return;
-                audio.currentTime = Number(event.target.value);
-                setProgress(audio.currentTime);
-              }}
-            />
+            {embed ? (
+              <iframe
+                className="embed"
+                title={`Reproductor de ${current.title}`}
+                src={embed}
+                allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                allowFullScreen
+              />
+            ) : (
+              <input
+                className="seek"
+                type="range"
+                min={0}
+                max={duration || 0}
+                step={0.1}
+                value={Math.min(progress, duration || 0)}
+                aria-label="Avance de la canción"
+                onChange={(event) => {
+                  const audio = audioRef.current;
+                  if (!audio) return;
+                  audio.currentTime = Number(event.target.value);
+                  setProgress(audio.currentTime);
+                }}
+              />
+            )}
           </div>
           <div className="actions">
+            {external && current.spotifyUrl && current.youtubeUrl ? (
+              <>
+                <button className="ghost" type="button" onClick={() => setSource("spotify")}>Spotify</button>
+                <button className="ghost" type="button" onClick={() => setSource("youtube")}>YouTube</button>
+              </>
+            ) : null}
             <button className="ghost" type="button" onClick={api.prev} disabled={index === 0}>
               Anterior
             </button>
-            <button className="btn" type="button" onClick={api.toggle}>
-              {playing ? "Pausa" : "Seguir"}
-            </button>
+            {external ? null : (
+              <button className="btn" type="button" onClick={api.toggle}>
+                {playing ? "Pausa" : "Seguir"}
+              </button>
+            )}
             <button className="ghost" type="button" onClick={api.next} disabled={index + 1 >= queue.length}>
               Siguiente
             </button>

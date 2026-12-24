@@ -1,6 +1,7 @@
 import { listWorks } from "@/lib/queries";
 import { ready, sql } from "@/lib/db";
 import { newId } from "@/lib/ids";
+import { normalizeSpotifyUrl, normalizeYoutubeUrl } from "@/lib/links";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +27,7 @@ async function catalogChoice(artistId: string, styleId: string) {
 
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as
-    | { title?: string; artistId?: string; styleId?: string; notes?: string }
+    | { title?: string; artistId?: string; styleId?: string; notes?: string; spotifyUrl?: string; youtubeUrl?: string }
     | null;
   await ready();
   const title = body?.title?.trim() ?? "";
@@ -36,10 +37,14 @@ export async function POST(request: Request) {
   const choice = await catalogChoice(body?.artistId?.trim() ?? "", body?.styleId?.trim() ?? "");
   if (typeof choice === "string") return Response.json({ error: choice }, { status: 400 });
   const notes = (body?.notes ?? "").trim().slice(0, 500);
+  const spotifyUrl = normalizeSpotifyUrl(body?.spotifyUrl ?? "");
+  const youtubeUrl = normalizeYoutubeUrl(body?.youtubeUrl ?? "");
+  if (spotifyUrl === null) return Response.json({ error: "La URL de Spotify no es válida." }, { status: 400 });
+  if (youtubeUrl === null) return Response.json({ error: "La URL de YouTube no es válida." }, { status: 400 });
   const id = newId("work");
   await sql(
-    "insert into works (id, title, artist, artist_id, style_id, notes, is_sample) values ($1, $2, $3, $4, $5, $6, false)",
-    [id, title, choice.name, body?.artistId?.trim(), body?.styleId?.trim(), notes],
+    "insert into works (id, title, artist, artist_id, style_id, notes, spotify_url, youtube_url, is_sample) values ($1, $2, $3, $4, $5, $6, $7, $8, false)",
+    [id, title, choice.name, body?.artistId?.trim(), body?.styleId?.trim(), notes, spotifyUrl, youtubeUrl],
   );
   return Response.json({ id }, { status: 201 });
 }

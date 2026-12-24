@@ -7,6 +7,8 @@ export type WorkRow = {
   artist_id: string | null;
   style_id: string | null;
   style_name: string | null;
+  spotify_url: string;
+  youtube_url: string;
   notes: string;
   is_sample: boolean;
   version_count: number;
@@ -47,7 +49,7 @@ export async function listWorks(query = "", styleId = ""): Promise<WorkRow[]> {
   const q = `%${query.trim()}%`;
   return sql<WorkRow>(
     `select w.id, w.title, ${artistName} as artist, w.artist_id, w.style_id, s.name as style_name,
-            w.notes, w.is_sample,
+            w.spotify_url, w.youtube_url, w.notes, w.is_sample,
             count(v.id) as version_count,
             (select v2.id from versions v2 where v2.work_id = w.id order by v2.created_at desc limit 1) as latest_version_id,
             (select v2.name from versions v2 where v2.work_id = w.id order by v2.created_at desc limit 1) as latest_version_name
@@ -57,7 +59,7 @@ export async function listWorks(query = "", styleId = ""): Promise<WorkRow[]> {
        left join versions v on v.work_id = w.id
       where ($1 = '%%' or lower(w.title) like lower($1) or lower(${artistName}) like lower($1) or lower(coalesce(s.name, '')) like lower($1))
         and ($2 = '' or w.style_id = $2)
-      group by w.id, w.title, a.name, w.artist, w.artist_id, w.style_id, s.name, w.notes, w.is_sample, w.created_at
+      group by w.id, w.title, a.name, w.artist, w.artist_id, w.style_id, s.name, w.spotify_url, w.youtube_url, w.notes, w.is_sample, w.created_at
       order by coalesce(s.name, 'zzz') asc, w.title asc`,
     [q, styleId],
   );
@@ -71,11 +73,13 @@ export async function getWork(id: string) {
     artist_id: string | null;
     style_id: string | null;
     style_name: string | null;
+    spotify_url: string;
+    youtube_url: string;
     notes: string;
     is_sample: boolean;
   }>(
     `select w.id, w.title, ${artistName} as artist, w.artist_id, w.style_id, s.name as style_name,
-            w.notes, w.is_sample
+            w.spotify_url, w.youtube_url, w.notes, w.is_sample
        from works w
        left join artists a on a.id = w.artist_id
        left join styles s on s.id = w.style_id
