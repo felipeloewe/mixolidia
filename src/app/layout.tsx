@@ -1,14 +1,15 @@
 import type { Metadata, Viewport } from "next";
-import { Outfit } from "next/font/google";
+import localFont from "next/font/local";
 import { PlayerProvider } from "@/components/player";
 import { RegisterSw } from "@/components/register-sw";
 import { Shell } from "@/components/shell";
 import "./globals.css";
 
-const outfit = Outfit({
-  subsets: ["latin"],
-  weight: ["400", "600", "700"],
+const outfit = localFont({
+  src: "../fonts/Outfit.ttf",
+  weight: "400 700",
   variable: "--font-outfit",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
