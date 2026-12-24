@@ -1,8 +1,15 @@
 import type { Metadata, Viewport } from "next";
+import { Outfit } from "next/font/google";
 import { PlayerProvider } from "@/components/player";
 import { RegisterSw } from "@/components/register-sw";
 import { Shell } from "@/components/shell";
 import "./globals.css";
+
+const outfit = Outfit({
+  subsets: ["latin"],
+  weight: ["400", "600", "700"],
+  variable: "--font-outfit",
+});
 
 export const metadata: Metadata = {
   title: "Mixolidia",
@@ -13,15 +20,15 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#14110e",
+  themeColor: "#ffff00",
   width: "device-width",
   initialScale: 1,
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es">
-      <body>
+    <html lang="es" className={outfit.variable}>
+      <body className={outfit.className}>
         <RegisterSw />
         <PlayerProvider>
           <Shell>{children}</Shell>

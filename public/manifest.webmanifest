@@ -4,8 +4,8 @@
   "description": "Música propia, playlists y setlists para tocar en vivo.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#14110e",
-  "theme_color": "#14110e",
+  "background_color": "#ffff00",
+  "theme_color": "#ffff00",
   "lang": "es",
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
