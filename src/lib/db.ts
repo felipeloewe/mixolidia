@@ -74,7 +74,11 @@ export async function ready(): Promise<void> {
   } else {
     await sql("select 1");
   }
-  seedState.mixolidiaSeed ??= import("./seed").then((mod) => mod.seedIfEmpty());
+  seedState.mixolidiaSeed ??= import("./seed").then(async (mod) => {
+    await mod.seedCatalog();
+    await mod.seedIfEmpty();
+    await mod.linkWorksToCatalog();
+  });
   await seedState.mixolidiaSeed;
 }
 

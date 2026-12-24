@@ -8,7 +8,8 @@ Mochy Music se revisó como referencia de reproductor. Su código es una app And
 
 ## Qué incluye este corte
 
-- Biblioteca de canciones
+- Biblioteca de canciones, agrupada por estilo de música
+- Catálogo de estilos y artistas, para elegirlos al crear una canción
 - Varias versiones por canción, con carga de audio
 - Reproductor con cola
 - Playlists para escuchar

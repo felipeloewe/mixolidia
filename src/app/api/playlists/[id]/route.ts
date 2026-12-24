@@ -12,10 +12,11 @@ async function load(id: string) {
   if (!playlist) return null;
   const items = await sql(
     `select i.id, i.position, i.version_id, v.name as version_name, w.id as work_id,
-            w.title as work_title, w.artist as work_artist
+            w.title as work_title, coalesce(a.name, w.artist) as work_artist
        from playlist_items i
        join versions v on v.id = i.version_id
        join works w on w.id = v.work_id
+       left join artists a on a.id = w.artist_id
       where i.playlist_id = $1
       order by i.position asc`,
     [id],

@@ -15,10 +15,11 @@ async function load(id: string) {
   if (!setlist) return null;
   const items = await sql(
     `select i.id, i.position, i.stage_note, i.version_id, v.name as version_name,
-            v.duration_seconds, w.id as work_id, w.title as work_title, w.artist as work_artist
+            v.duration_seconds, w.id as work_id, w.title as work_title, coalesce(a.name, w.artist) as work_artist
        from setlist_items i
        join versions v on v.id = i.version_id
        join works w on w.id = v.work_id
+       left join artists a on a.id = w.artist_id
       where i.setlist_id = $1
       order by i.position asc`,
     [id],

@@ -100,22 +100,30 @@ input, select, textarea {
 label { display: grid; gap: 6px; color: var(--muted); font-size: 14px; }
 .form { display: grid; gap: 10px; }
 
+.group-title { margin: 8px 0 0; font-size: 18px; }
+.checks { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; }
+.checks legend { color: var(--muted); font-size: 14px; margin-bottom: 6px; }
+.check { display: flex; align-items: center; gap: 8px; color: var(--text); }
+.check input { width: auto; }
+.row select { width: auto; min-width: 180px; }
+
 .nav {
   position: fixed;
   left: 0; right: 0; bottom: 0;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  padding: 10px 8px calc(10px + env(safe-area-inset-bottom));
   background: rgba(16, 13, 11, 0.94);
   border-top: 1px solid var(--line);
   z-index: 20;
 }
 .nav a {
   text-align: center;
-  padding: 10px 8px;
+  padding: 10px 4px;
   border-radius: 12px;
   color: var(--muted);
+  font-size: 13px;
 }
 .nav a.active { background: var(--card); color: var(--text); }
 
