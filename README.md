@@ -29,3 +29,5 @@ Abre `http://localhost:3000`.
 ## Publicación
 
 La app declara Postgres en `cursor-app.json`. El build aplica `migrations/` y carga el repertorio de ejemplo solo si la biblioteca está vacía.
+
+En el hosting de `playlist.mixolidia.cl` la app usa MySQL, con `MYSQL_HOST`, `MYSQL_DATABASE`, `MYSQL_USER` y `MYSQL_PASSWORD`. El proceso Node escucha solo en el servidor y Apache lo publica por HTTPS.

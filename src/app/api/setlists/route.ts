@@ -6,11 +6,11 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   await ready();
   const setlists = await sql(
-    `select s.id, s.name, s.venue, s.show_date, count(i.id)::int as item_count
+    `select s.id, s.name, s.venue, s.show_date, count(i.id) as item_count
        from setlists s
        left join setlist_items i on i.setlist_id = s.id
-      group by s.id
-      order by s.show_date desc nulls last, s.created_at desc`,
+      group by s.id, s.name, s.venue, s.show_date, s.created_at
+      order by s.show_date is null, s.show_date desc, s.created_at desc`,
   );
   return Response.json({ setlists });
 }

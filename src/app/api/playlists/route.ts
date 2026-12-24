@@ -6,10 +6,10 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   await ready();
   const playlists = await sql(
-    `select p.id, p.name, count(i.id)::int as item_count
+    `select p.id, p.name, count(i.id) as item_count
        from playlists p
        left join playlist_items i on i.playlist_id = p.id
-      group by p.id
+      group by p.id, p.name, p.created_at
       order by p.created_at desc`,
   );
   return Response.json({ playlists });

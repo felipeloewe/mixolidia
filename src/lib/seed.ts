@@ -1,4 +1,12 @@
-import { sql } from "./db";
+import { sql, usingMysql } from "./db";
+
+function insertIgnore(table: string): string {
+  return usingMysql() ? `insert ignore into ${table}` : `insert into ${table}`;
+}
+
+function conflictNothing(): string {
+  return usingMysql() ? "" : " on conflict (id) do nothing";
+}
 
 function wav(freq: number, seconds = 3): Buffer {
   const sampleRate = 22050;
@@ -27,7 +35,7 @@ function wav(freq: number, seconds = 3): Buffer {
 }
 
 export async function seedIfEmpty(): Promise<void> {
-  const rows = await sql<{ n: number }>("select count(*)::int as n from works");
+  const rows = await sql<{ n: number }>("select count(*) as n from works");
   if ((rows[0]?.n ?? 0) > 0) return;
 
   const works = [
@@ -59,40 +67,38 @@ export async function seedIfEmpty(): Promise<void> {
 
   for (const work of works) {
     await sql(
-      "insert into works (id, title, artist, notes, is_sample) values ($1, $2, $3, $4, true) on conflict (id) do nothing",
+      `${insertIgnore("works")} (id, title, artist, notes, is_sample) values ($1, $2, $3, $4, true)${conflictNothing()}`,
       [work.id, work.title, work.artist, work.notes],
     );
     for (const version of work.versions) {
       const audio = wav(version.freq);
       await sql(
-        `insert into versions
+        `${insertIgnore("versions")}
           (id, work_id, name, file_name, mime_type, duration_seconds, byte_size, audio, is_sample)
-         values ($1, $2, $3, $4, 'audio/wav', 3, $5, $6, true)
-         on conflict (id) do nothing`,
+         values ($1, $2, $3, $4, 'audio/wav', 3, $5, $6, true)${conflictNothing()}`,
         [version.id, work.id, version.name, version.file, audio.length, audio],
       );
     }
   }
 
-  await sql("insert into playlists (id, name) values ('pl_ensayo', 'Ensayo de jueves') on conflict (id) do nothing");
+  await sql(`${insertIgnore("playlists")} (id, name) values ('pl_ensayo', 'Ensayo de jueves')${conflictNothing()}`);
   await sql(
-    "insert into playlist_items (id, playlist_id, version_id, position) values ('pli_1', 'pl_ensayo', 'ver_puerto_ensayo', 0) on conflict (id) do nothing",
+    `${insertIgnore("playlist_items")} (id, playlist_id, version_id, position) values ('pli_1', 'pl_ensayo', 'ver_puerto_ensayo', 0)${conflictNothing()}`,
   );
   await sql(
-    "insert into playlist_items (id, playlist_id, version_id, position) values ('pli_2', 'pl_ensayo', 'ver_luz_acustica', 1) on conflict (id) do nothing",
+    `${insertIgnore("playlist_items")} (id, playlist_id, version_id, position) values ('pli_2', 'pl_ensayo', 'ver_luz_acustica', 1)${conflictNothing()}`,
   );
   await sql(
-    `insert into setlists (id, name, venue, show_date, notes)
-     values ('sl_sala', 'Sala chica', 'Sala de ensayo', '2026-12-28', 'Entrar sin pausa entre el segundo y el tercero.')
-     on conflict (id) do nothing`,
+    `${insertIgnore("setlists")} (id, name, venue, show_date, notes)
+     values ('sl_sala', 'Sala chica', 'Sala de ensayo', '2026-12-28', 'Entrar sin pausa entre el segundo y el tercero.')${conflictNothing()}`,
   );
   await sql(
-    "insert into setlist_items (id, setlist_id, version_id, position, stage_note) values ('sli_1', 'sl_sala', 'ver_puerto_ensayo', 0, 'Contar 4 y entrar con guitarra.') on conflict (id) do nothing",
+    `${insertIgnore("setlist_items")} (id, setlist_id, version_id, position, stage_note) values ('sli_1', 'sl_sala', 'ver_puerto_ensayo', 0, 'Contar 4 y entrar con guitarra.')${conflictNothing()}`,
   );
   await sql(
-    "insert into setlist_items (id, setlist_id, version_id, position, stage_note) values ('sli_2', 'sl_sala', 'ver_luz_acustica', 1, 'Bajar un tono si hace falta.') on conflict (id) do nothing",
+    `${insertIgnore("setlist_items")} (id, setlist_id, version_id, position, stage_note) values ('sli_2', 'sl_sala', 'ver_luz_acustica', 1, 'Bajar un tono si hace falta.')${conflictNothing()}`,
   );
   await sql(
-    "insert into setlist_items (id, setlist_id, version_id, position, stage_note) values ('sli_3', 'sl_sala', 'ver_tren_vivo', 2, 'Cierre. Dejar el último acorde.') on conflict (id) do nothing",
+    `${insertIgnore("setlist_items")} (id, setlist_id, version_id, position, stage_note) values ('sli_3', 'sl_sala', 'ver_tren_vivo', 2, 'Cierre. Dejar el último acorde.')${conflictNothing()}`,
   );
 }

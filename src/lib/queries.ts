@@ -29,13 +29,13 @@ export async function listWorks(query = ""): Promise<WorkRow[]> {
   const q = `%${query.trim()}%`;
   return sql<WorkRow>(
     `select w.id, w.title, w.artist, w.notes, w.is_sample,
-            count(v.id)::int as version_count,
-            (array_agg(v.id order by v.created_at desc))[1] as latest_version_id,
-            (array_agg(v.name order by v.created_at desc))[1] as latest_version_name
+            count(v.id) as version_count,
+            (select v2.id from versions v2 where v2.work_id = w.id order by v2.created_at desc limit 1) as latest_version_id,
+            (select v2.name from versions v2 where v2.work_id = w.id order by v2.created_at desc limit 1) as latest_version_name
        from works w
        left join versions v on v.work_id = w.id
-      where ($1 = '%%' or w.title ilike $1 or w.artist ilike $1)
-      group by w.id
+      where ($1 = '%%' or lower(w.title) like lower($1) or lower(w.artist) like lower($1))
+      group by w.id, w.title, w.artist, w.notes, w.is_sample, w.created_at
       order by w.created_at desc`,
     [q],
   );
