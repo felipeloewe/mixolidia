@@ -1,1 +1,31 @@
-# mixolidia
+# Mixolidia
+
+Aplicación para escuchar música propia, guardar varias versiones de cada canción, armar playlists y preparar setlists para tocar en vivo.
+
+La misma interfaz funciona en el navegador y en Android: en el teléfono, abre Mixolidia en Chrome y usa **Instalar aplicación** o **Agregar a la pantalla de inicio**.
+
+Mochy Music se revisó como referencia de reproductor. Su código es una app Android de streaming y no se incorporó aquí, porque Mixolidia trabaja con archivos propios, versiones y setlists.
+
+## Qué incluye este corte
+
+- Biblioteca de canciones
+- Varias versiones por canción, con carga de audio
+- Reproductor con cola
+- Playlists para escuchar
+- Setlists con nota de escenario y modo en vivo
+- Datos de ejemplo, marcados como tales, para probar sin archivos propios
+
+Los archivos de audio se guardan en la base de la aplicación, con un tope de 25 MB por versión.
+
+## Local
+
+```bash
+npm install
+npm run dev
+```
+
+Abre `http://localhost:3000`.
+
+## Publicación
+
+La app declara Postgres en `cursor-app.json`. El build aplica `migrations/` y carga el repertorio de ejemplo solo si la biblioteca está vacía.

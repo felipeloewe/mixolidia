@@ -1,0 +1,43 @@
+import { ready, sql } from "@/lib/db";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
+  await ready();
+  const { id } = await context.params;
+  const rows = await sql<{ mime_type: string; audio: Buffer; byte_size: number; file_name: string }>(
+    "select mime_type, audio, byte_size, file_name from versions where id = $1",
+    [id],
+  );
+  const row = rows[0];
+  if (!row) return new Response("No está esa versión.", { status: 404 });
+
+  const audio = Buffer.isBuffer(row.audio) ? row.audio : Buffer.from(row.audio as unknown as Uint8Array);
+  const size = audio.length;
+  const range = request.headers.get("range");
+  const headers = new Headers({
+    "content-type": row.mime_type,
+    "accept-ranges": "bytes",
+    "cache-control": "private, max-age=3600",
+    "content-disposition": `inline; filename="${row.file_name.replaceAll('"', "")}"`,
+  });
+
+  if (!range) {
+    headers.set("content-length", String(size));
+    return new Response(new Uint8Array(audio), { status: 200, headers });
+  }
+
+  const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+  if (!match) return new Response("Rango inválido.", { status: 416 });
+  const start = match[1] ? Number(match[1]) : 0;
+  const end = match[2] ? Number(match[2]) : size - 1;
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start > end || start >= size) {
+    headers.set("content-range", `bytes */${size}`);
+    return new Response(null, { status: 416, headers });
+  }
+  const safeEnd = Math.min(end, size - 1);
+  const chunk = audio.subarray(start, safeEnd + 1);
+  headers.set("content-range", `bytes ${start}-${safeEnd}/${size}`);
+  headers.set("content-length", String(chunk.length));
+  return new Response(new Uint8Array(chunk), { status: 206, headers });
+}
