@@ -1,8 +1,8 @@
 import type { Space } from "./auth";
 import { sql, usingMysql } from "./db";
 
-function visible(alias: string, sample: string): string {
-  return `(${alias}.${sample} = true or ${alias}.owner_kind = '' or (${alias}.owner_kind = $3 and ${alias}.owner_id = $4))`;
+function visible(alias: string, sample: string, kindParam = "$3", idParam = "$4"): string {
+  return `(${alias}.${sample} = true or ${alias}.owner_kind = '' or (${alias}.owner_kind = ${kindParam} and ${alias}.owner_id = ${idParam}))`;
 }
 
 export type WorkRow = {
@@ -90,8 +90,8 @@ export async function getWork(id: string, space: Space) {
        left join artists a on a.id = w.artist_id
        left join styles s on s.id = w.style_id
       where w.id = $1
-        and ${visible("w", "is_sample")}`,
-    [id, "", space.kind, space.id],
+        and ${visible("w", "is_sample", "$2", "$3")}`,
+    [id, space.kind, space.id],
   );
   const work = works[0];
   if (!work) return null;
@@ -115,9 +115,9 @@ export async function listVersions(space: Space): Promise<VersionRow[]> {
        from versions v
        join works w on w.id = v.work_id
        left join artists a on a.id = w.artist_id
-      where ${visible("w", "is_sample")}
+      where ${visible("w", "is_sample", "$1", "$2")}
       order by w.title asc, v.created_at asc`,
-    ["", "", space.kind, space.id],
+    [space.kind, space.id],
   );
 }
 
