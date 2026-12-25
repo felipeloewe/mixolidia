@@ -1,5 +1,5 @@
 :root {
-  --yellow: #f3de8a;
+  --yellow: #ffe14a;
   --ink: #2a2433;
   --paper: #fffdf8;
   --blue: #4d5fd6;
@@ -10,14 +10,14 @@
   --green: #6eae62;
   --red: #d4655c;
   --line: #2a2433;
-  --muted: #5e5668;
+  --muted: #3f3848;
   --shadow: 0 10px 24px rgba(42, 36, 51, 0.08);
-  --stripe-butter: #f0d56e;
-  --stripe-peach: #f3b39a;
-  --stripe-mint: #8fd4bc;
-  --stripe-sky: #9bb6ea;
-  --stripe-lilac: #c3abe6;
-  --stripe-rose: #eba8c8;
+  --stripe-butter: #ffe14a;
+  --stripe-peach: #ff9a6e;
+  --stripe-mint: #2ee6c4;
+  --stripe-sky: #7eb6ff;
+  --stripe-lilac: #c4a0ff;
+  --stripe-rose: #ff8ec4;
   color-scheme: light;
 }
 
@@ -28,7 +28,7 @@ body {
   font-family: var(--font-outfit), "Outfit", sans-serif;
   background-color: var(--paper);
   background-image:
-    linear-gradient(90deg, rgba(255, 253, 248, 0.04), rgba(255, 253, 248, 0.38) 36%, rgba(255, 253, 248, 0.38) 64%, rgba(255, 253, 248, 0.04)),
+    linear-gradient(90deg, rgba(255, 253, 248, 0.02), rgba(255, 253, 248, 0.12) 36%, rgba(255, 253, 248, 0.12) 64%, rgba(255, 253, 248, 0.02)),
     repeating-linear-gradient(
       90deg,
       var(--stripe-butter) 0 72px,
@@ -135,6 +135,11 @@ input, select, textarea {
 label { display: grid; gap: 6px; color: var(--ink); font-size: 14px; font-weight: 600; }
 .form { display: grid; gap: 10px; }
 .form a, .stack > p a { color: var(--blue); text-decoration: underline; text-underline-offset: 3px; font-weight: 700; }
+.stack > p a {
+  background: rgba(255, 253, 248, 0.92);
+  border-radius: 8px;
+  padding: 1px 6px;
+}
 
 .group-title {
   margin: 8px 0 0;
@@ -162,10 +167,10 @@ label { display: grid; gap: 6px; color: var(--ink); font-size: 14px; font-weight
 .kicker-home { margin: 0; color: var(--blue); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; font-size: 13px; }
 .feature-grid { display: grid; gap: 14px; }
 .feature p { margin: 0; }
-.feature-blue { border-top: 6px solid #8ea0ee; }
-.feature-magenta { border-top: 6px solid #e7a3c6; }
-.feature-teal { border-top: 6px solid #8fd4c4; }
-.feature-orange { border-top: 6px solid #f0c48a; }
+.feature-blue { border-top: 6px solid #7eb6ff; }
+.feature-magenta { border-top: 6px solid #ff8ec4; }
+.feature-teal { border-top: 6px solid #2ee6c4; }
+.feature-orange { border-top: 6px solid #ff9a6e; }
 .auth-card h1 { margin: 0; font-size: 36px; letter-spacing: -0.04em; }
 .hero-card { background: var(--paper); }
 
