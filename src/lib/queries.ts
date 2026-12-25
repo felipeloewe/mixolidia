@@ -64,6 +64,7 @@ export async function listWorks(query: string, styleId: string, space: Space): P
        left join versions v on v.work_id = w.id
       where ($1 = '%%' or lower(w.title) like lower($1) or lower(${artistName}) like lower($1) or lower(coalesce(s.name, '')) like lower($1))
         and ($2 = '' or w.style_id = $2)
+        and w.status = 'active'
         and ${visible("w", "is_sample")}
       group by w.id, w.title, a.name, w.artist, w.artist_id, w.style_id, s.name, w.spotify_url, w.youtube_url, w.notes, w.is_sample, w.created_at
       order by coalesce(s.name, 'zzz') asc, w.title asc`,
@@ -90,6 +91,7 @@ export async function getWork(id: string, space: Space) {
        left join artists a on a.id = w.artist_id
        left join styles s on s.id = w.style_id
       where w.id = $1
+        and w.status = 'active'
         and ${visible("w", "is_sample", "$2", "$3")}`,
     [id, space.kind, space.id],
   );
@@ -115,7 +117,8 @@ export async function listVersions(space: Space): Promise<VersionRow[]> {
        from versions v
        join works w on w.id = v.work_id
        left join artists a on a.id = w.artist_id
-      where ${visible("w", "is_sample", "$1", "$2")}
+      where w.status = 'active'
+        and ${visible("w", "is_sample", "$1", "$2")}
       order by w.title asc, v.created_at asc`,
     [space.kind, space.id],
   );

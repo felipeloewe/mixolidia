@@ -113,6 +113,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               ))}
             </select>
           ) : null}
+          <Link href="/registro">Registro</Link>
           {me?.user.is_superadmin ? <Link href="/admin">Admin</Link> : null}
           <button className="ghost" type="button" onClick={() => void logout()}>Salir</button>
         </div>

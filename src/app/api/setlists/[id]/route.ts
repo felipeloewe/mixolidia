@@ -24,6 +24,7 @@ async function load(id: string) {
        join works w on w.id = v.work_id
        left join artists a on a.id = w.artist_id
       where i.setlist_id = $1
+        and w.status = 'active'
       order by i.position asc`,
     [id],
   );

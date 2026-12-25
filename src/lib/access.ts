@@ -11,12 +11,12 @@ export function ownedBy(space: Space, ownerKind: string, ownerId: string, isSamp
 }
 
 export async function workVisible(workId: string, space: Space): Promise<boolean> {
-  const rows = await sql<{ owner_kind: string; owner_id: string; is_sample: boolean | number }>(
-    "select owner_kind, owner_id, is_sample from works where id = $1",
+  const rows = await sql<{ owner_kind: string; owner_id: string; is_sample: boolean | number; status: string }>(
+    "select owner_kind, owner_id, is_sample, status from works where id = $1",
     [workId],
   );
   const row = rows[0];
-  if (!row) return false;
+  if (!row || row.status === "paused") return false;
   return ownedBy(space, row.owner_kind, row.owner_id, row.is_sample === true || row.is_sample === 1);
 }
 

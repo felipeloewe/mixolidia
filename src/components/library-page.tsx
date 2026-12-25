@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { usePlayer } from "@/components/player";
 
 type Work = {
@@ -34,6 +34,12 @@ export default function LibraryPage() {
   const [spotifyUrl, setSpotifyUrl] = useState("");
   const [youtubeUrl, setYoutubeUrl] = useState("");
   const [error, setError] = useState("");
+  const [pendingDelete, setPendingDelete] = useState<Work | null>(null);
+  const confirmRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (pendingDelete) confirmRef.current?.scrollIntoView({ block: "center" });
+  }, [pendingDelete]);
 
   async function load(q = query, style = filterStyle) {
     const response = await fetch(`/api/works?q=${encodeURIComponent(q)}&style=${encodeURIComponent(style)}`);
@@ -88,11 +94,51 @@ export default function LibraryPage() {
     await load();
   }
 
+  async function pauseWork(work: Work) {
+    setError("");
+    const response = await fetch(`/api/works/${work.id}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "pause" }),
+    });
+    const data = (await response.json()) as { error?: string };
+    if (!response.ok) {
+      setError(data.error ?? "No se pudo pausar la canción.");
+      return;
+    }
+    await load();
+  }
+
+  async function deleteWork(work: Work) {
+    setError("");
+    const response = await fetch(`/api/works/${work.id}`, { method: "DELETE" });
+    const data = (await response.json()) as { error?: string };
+    if (!response.ok) {
+      setError(data.error ?? "No se pudo eliminar la canción.");
+      return;
+    }
+    setPendingDelete(null);
+    await load();
+  }
+
   return (
     <div className="stack">
       <div className="notice">
         Las canciones marcadas como ejemplo traen un tono corto para probar el reproductor. Súbelas de nuevo con tus propias grabaciones.
       </div>
+      <p><Link href="/registro">Ver registro de pausadas y eliminadas</Link></p>
+      {pendingDelete ? (
+        <section className="card stack" ref={confirmRef}>
+          <h2>Eliminar canción</h2>
+          <p>
+            Vas a borrar {pendingDelete.title}. Se eliminan la canción, sus versiones y su lugar en playlists y setlists. Queda anotado en el registro.
+          </p>
+          <div className="row">
+            <button className="danger" type="button" onClick={() => void deleteWork(pendingDelete)}>Sí, eliminar</button>
+            <button className="ghost" type="button" onClick={() => setPendingDelete(null)}>Cancelar</button>
+          </div>
+        </section>
+      ) : null}
       <form className="card form" onSubmit={createWork}>
         <h2>Nueva canción</h2>
         <p className="muted">
@@ -216,6 +262,8 @@ export default function LibraryPage() {
                     Escuchar
                   </button>
                   <Link className="ghost" href={`/cancion/${work.id}`}>Versiones</Link>
+                  <button className="ghost" type="button" onClick={() => void pauseWork(work)}>Pausar</button>
+                  <button className="danger" type="button" onClick={() => setPendingDelete(work)}>Eliminar</button>
                 </div>
               </article>
             ))}

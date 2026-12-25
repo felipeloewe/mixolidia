@@ -3,6 +3,7 @@ import { sql } from "@/lib/db";
 import { normalizeSpotifyUrl, normalizeYoutubeUrl } from "@/lib/links";
 import { guard } from "@/lib/guard";
 import { workVisible } from "@/lib/access";
+import { deleteWork, loadManagedWork, pauseWork } from "@/lib/work-log";
 
 export const dynamic = "force-dynamic";
 
@@ -52,5 +53,27 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     "update works set title = $2, artist = $3, artist_id = $4, style_id = $5, notes = $6 where id = $1",
     [id, title, artist[0].name, artistId, styleId, (body?.notes ?? "").trim().slice(0, 500)],
   );
+  return Response.json({ ok: true });
+}
+
+export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
+  const auth = await guard(request);
+  if (auth instanceof Response) return auth;
+  const { id } = await context.params;
+  const work = await loadManagedWork(id, auth.space);
+  if (!work || work.status !== "active") return Response.json({ error: "No está esa canción." }, { status: 404 });
+  const body = (await request.json().catch(() => null)) as { action?: string } | null;
+  if (body?.action !== "pause") return Response.json({ error: "No se entendió el cambio." }, { status: 400 });
+  await pauseWork(work, auth.user);
+  return Response.json({ ok: true });
+}
+
+export async function DELETE(request: Request, context: { params: Promise<{ id: string }> }) {
+  const auth = await guard(request);
+  if (auth instanceof Response) return auth;
+  const { id } = await context.params;
+  const work = await loadManagedWork(id, auth.space);
+  if (!work || work.status !== "active") return Response.json({ error: "No está esa canción." }, { status: 404 });
+  await deleteWork(work, auth.user);
   return Response.json({ ok: true });
 }

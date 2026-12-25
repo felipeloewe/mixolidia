@@ -42,6 +42,7 @@ export const APP_PREFIXES = [
   "/cancion",
   "/grupos",
   "/admin",
+  "/registro",
 ];
 
 export const AUTH_PREFIXES = ["/crear-cuenta", "/entrar", "/olvide-clave", "/restablecer", "/pendiente"];
