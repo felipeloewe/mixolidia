@@ -8,9 +8,11 @@ export async function GET(request: Request) {
   const auth = await guard(request);
   if (auth instanceof Response) return auth;
   const playlists = await sql(
-    `select p.id, p.name, count(i.id) as item_count
+    `select p.id, p.name, count(w.id) as item_count
        from playlists p
        left join playlist_items i on i.playlist_id = p.id
+       left join versions v on v.id = i.version_id
+       left join works w on w.id = v.work_id and w.status = 'active'
       where p.is_sample = true or p.owner_kind = '' or (p.owner_kind = $1 and p.owner_id = $2)
       group by p.id, p.name, p.created_at
       order by p.created_at desc`,
