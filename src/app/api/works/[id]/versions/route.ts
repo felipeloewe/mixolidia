@@ -1,14 +1,16 @@
 import { MAX_AUDIO_BYTES, normalizeMime, safeFileName } from "@/lib/audio";
-import { ready, sql } from "@/lib/db";
+import { sql } from "@/lib/db";
 import { newId } from "@/lib/ids";
+import { guard } from "@/lib/guard";
+import { workVisible } from "@/lib/access";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
-  await ready();
+  const auth = await guard(request);
+  if (auth instanceof Response) return auth;
   const { id } = await context.params;
-  const works = await sql("select id from works where id = $1", [id]);
-  if (works.length === 0) return Response.json({ error: "No está esa canción." }, { status: 404 });
+  if (!(await workVisible(id, auth.space))) return Response.json({ error: "No está esa canción." }, { status: 404 });
 
   const form = await request.formData().catch(() => null);
   if (!form) return Response.json({ error: "No llegó el archivo." }, { status: 400 });

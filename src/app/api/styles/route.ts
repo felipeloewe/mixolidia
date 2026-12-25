@@ -1,17 +1,20 @@
 import { listStyles } from "@/lib/queries";
-import { ready, sql } from "@/lib/db";
+import { sql } from "@/lib/db";
 import { newId } from "@/lib/ids";
+import { guard } from "@/lib/guard";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
-  await ready();
+export async function GET(request: Request) {
+  const auth = await guard(request);
+  if (auth instanceof Response) return auth;
   const styles = await listStyles();
   return Response.json({ styles });
 }
 
 export async function POST(request: Request) {
-  await ready();
+  const auth = await guard(request);
+  if (auth instanceof Response) return auth;
   const body = (await request.json().catch(() => null)) as { name?: string } | null;
   const name = body?.name?.trim() ?? "";
   if (name.length < 1 || name.length > 80) {

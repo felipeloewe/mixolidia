@@ -1,10 +1,14 @@
-import { ready, sql } from "@/lib/db";
+import { sql } from "@/lib/db";
+import { guard } from "@/lib/guard";
+import { versionVisible } from "@/lib/access";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
-  await ready();
+  const auth = await guard(request);
+  if (auth instanceof Response) return auth;
   const { id } = await context.params;
+  if (!(await versionVisible(id, auth.space))) return new Response("No está esa versión.", { status: 404 });
   const rows = await sql<{ mime_type: string; audio: Buffer; byte_size: number; file_name: string }>(
     "select mime_type, audio, byte_size, file_name from versions where id = $1",
     [id],

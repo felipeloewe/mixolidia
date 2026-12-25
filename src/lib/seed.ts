@@ -124,7 +124,7 @@ export async function seedIfEmpty(): Promise<void> {
     }
   }
 
-  await sql(`${insertIgnore("playlists")} (id, name) values ('pl_ensayo', 'Ensayo de jueves')${conflictNothing()}`);
+  await sql(`${insertIgnore("playlists")} (id, name, is_sample) values ('pl_ensayo', 'Ensayo de jueves', true)${conflictNothing()}`);
   await sql(
     `${insertIgnore("playlist_items")} (id, playlist_id, version_id, position) values ('pli_1', 'pl_ensayo', 'ver_puerto_ensayo', 0)${conflictNothing()}`,
   );
@@ -132,8 +132,8 @@ export async function seedIfEmpty(): Promise<void> {
     `${insertIgnore("playlist_items")} (id, playlist_id, version_id, position) values ('pli_2', 'pl_ensayo', 'ver_luz_acustica', 1)${conflictNothing()}`,
   );
   await sql(
-    `${insertIgnore("setlists")} (id, name, venue, show_date, notes)
-     values ('sl_sala', 'Sala chica', 'Sala de ensayo', '2026-12-28', 'Entrar sin pausa entre el segundo y el tercero.')${conflictNothing()}`,
+    `${insertIgnore("setlists")} (id, name, venue, show_date, notes, is_sample)
+     values ('sl_sala', 'Sala chica', 'Sala de ensayo', '2026-12-28', 'Entrar sin pausa entre el segundo y el tercero.', true)${conflictNothing()}`,
   );
   await sql(
     `${insertIgnore("setlist_items")} (id, setlist_id, version_id, position, stage_note) values ('sli_1', 'sl_sala', 'ver_puerto_ensayo', 0, 'Contar 4 y entrar con guitarra.')${conflictNothing()}`,

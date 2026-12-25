@@ -121,11 +121,31 @@ label { display: grid; gap: 6px; color: var(--ink); font-size: 14px; font-weight
 .check input { width: auto; accent-color: var(--magenta); }
 .row select { width: auto; min-width: 180px; }
 
+.account {
+  display: grid;
+  gap: 8px;
+  justify-items: end;
+  min-width: 180px;
+}
+.account select { width: auto; min-width: 180px; }
+.public-shell { padding-bottom: 28px; }
+.landing h1 { font-size: clamp(32px, 6vw, 56px); line-height: 0.95; letter-spacing: -0.04em; margin: 8px 0 12px; }
+.lede-home { font-size: 18px; max-width: 52ch; }
+.kicker-home { margin: 0; color: var(--blue); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; font-size: 13px; }
+.feature-grid { display: grid; gap: 14px; }
+.feature p { margin: 0; }
+.feature-blue { border-top: 8px solid var(--blue); }
+.feature-magenta { border-top: 8px solid var(--magenta); }
+.feature-teal { border-top: 8px solid var(--teal); }
+.feature-orange { border-top: 8px solid var(--orange); }
+.auth-card h1 { margin: 0; font-size: 36px; letter-spacing: -0.04em; }
+.hero-card { background: var(--paper); }
+
 .nav {
   position: fixed;
   left: 0; right: 0; bottom: 0;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   gap: 6px;
   padding: 10px 8px calc(10px + env(safe-area-inset-bottom));
   background: var(--ink);
@@ -211,6 +231,9 @@ body.live-mode .player { bottom: 12px; }
 @media (max-width: 640px) {
   .item { grid-template-columns: 1fr; }
   .actions { justify-content: flex-start; }
+  .account { justify-items: start; width: 100%; }
+  .top { align-items: flex-start; flex-direction: column; }
+  .nav a { font-size: 11px; padding: 10px 2px; }
   .player { grid-template-columns: 1fr; }
   body.player-open .shell { padding-bottom: 268px; }
   body.player-embed .shell { padding-bottom: 420px; }
@@ -223,6 +246,7 @@ body.live-mode .player { bottom: 12px; }
 }
 
 @media (min-width: 800px) {
+  .feature-grid { grid-template-columns: 1fr 1fr; }
   .top, .page { padding-left: 28px; padding-right: 28px; }
   .player { left: 50%; right: auto; width: min(920px, calc(100% - 40px)); transform: translateX(-50%); }
 }

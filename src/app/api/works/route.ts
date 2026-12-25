@@ -1,14 +1,16 @@
 import { listWorks } from "@/lib/queries";
-import { ready, sql } from "@/lib/db";
+import { sql } from "@/lib/db";
 import { newId } from "@/lib/ids";
 import { normalizeSpotifyUrl, normalizeYoutubeUrl } from "@/lib/links";
+import { guard } from "@/lib/guard";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  await ready();
+  const auth = await guard(request);
+  if (auth instanceof Response) return auth;
   const params = new URL(request.url).searchParams;
-  const works = await listWorks(params.get("q") ?? "", params.get("style") ?? "");
+  const works = await listWorks(params.get("q") ?? "", params.get("style") ?? "", auth.space);
   return Response.json({ works });
 }
 
@@ -26,10 +28,11 @@ async function catalogChoice(artistId: string, styleId: string) {
 }
 
 export async function POST(request: Request) {
+  const auth = await guard(request);
+  if (auth instanceof Response) return auth;
   const body = (await request.json().catch(() => null)) as
     | { title?: string; artistId?: string; styleId?: string; notes?: string; spotifyUrl?: string; youtubeUrl?: string }
     | null;
-  await ready();
   const title = body?.title?.trim() ?? "";
   if (title.length < 1 || title.length > 120) {
     return Response.json({ error: "El título es obligatorio." }, { status: 400 });
@@ -43,8 +46,8 @@ export async function POST(request: Request) {
   if (youtubeUrl === null) return Response.json({ error: "La URL de YouTube no es válida." }, { status: 400 });
   const id = newId("work");
   await sql(
-    "insert into works (id, title, artist, artist_id, style_id, notes, spotify_url, youtube_url, is_sample) values ($1, $2, $3, $4, $5, $6, $7, $8, false)",
-    [id, title, choice.name, body?.artistId?.trim(), body?.styleId?.trim(), notes, spotifyUrl, youtubeUrl],
+    "insert into works (id, title, artist, artist_id, style_id, notes, spotify_url, youtube_url, is_sample, owner_kind, owner_id) values ($1, $2, $3, $4, $5, $6, $7, $8, false, $9, $10)",
+    [id, title, choice.name, body?.artistId?.trim(), body?.styleId?.trim(), notes, spotifyUrl, youtubeUrl, auth.space.kind, auth.space.id],
   );
   return Response.json({ id }, { status: 201 });
 }

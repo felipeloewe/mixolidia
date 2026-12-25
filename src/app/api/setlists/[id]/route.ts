@@ -1,5 +1,8 @@
-import { ready, sql } from "@/lib/db";
+import { sql } from "@/lib/db";
 import { newId } from "@/lib/ids";
+import { guard } from "@/lib/guard";
+import { collectionVisible, versionVisible } from "@/lib/access";
+import type { Space } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -27,19 +30,28 @@ async function load(id: string) {
   return { ...setlist, items };
 }
 
-export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
-  await ready();
+export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
+  const auth = await guard(request);
+  if (auth instanceof Response) return auth;
   const { id } = await context.params;
+  if (!(await collectionVisible("setlists", id, auth.space))) {
+    return Response.json({ error: "No está ese setlist." }, { status: 404 });
+  }
   const setlist = await load(id);
   if (!setlist) return Response.json({ error: "No está ese setlist." }, { status: 404 });
   return Response.json({ setlist });
 }
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
-  await ready();
+  const auth = await guard(request);
+  if (auth instanceof Response) return auth;
   const { id } = await context.params;
+  if (!(await collectionVisible("setlists", id, auth.space))) {
+    return Response.json({ error: "No está ese setlist." }, { status: 404 });
+  }
   const setlist = await load(id);
   if (!setlist) return Response.json({ error: "No está ese setlist." }, { status: 404 });
+  const space: Space = auth.space;
   const body = (await request.json().catch(() => null)) as
     | {
         versionId?: string;
@@ -81,8 +93,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   }
 
   const versionId = body?.versionId ?? "";
-  const versions = await sql("select id from versions where id = $1", [versionId]);
-  if (versions.length === 0) return Response.json({ error: "Elige una versión." }, { status: 400 });
+  if (!(await versionVisible(versionId, space))) return Response.json({ error: "Elige una versión." }, { status: 400 });
   const max = await sql<{ n: number | null }>(
     "select max(position) as n from setlist_items where setlist_id = $1",
     [id],

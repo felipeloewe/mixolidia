@@ -1,4 +1,9 @@
+import type { Space } from "./auth";
 import { sql, usingMysql } from "./db";
+
+function visible(alias: string, sample: string): string {
+  return `(${alias}.${sample} = true or ${alias}.owner_kind = '' or (${alias}.owner_kind = $3 and ${alias}.owner_id = $4))`;
+}
 
 export type WorkRow = {
   id: string;
@@ -45,7 +50,7 @@ export type ArtistRow = {
 
 const artistName = "coalesce(a.name, w.artist)";
 
-export async function listWorks(query = "", styleId = ""): Promise<WorkRow[]> {
+export async function listWorks(query: string, styleId: string, space: Space): Promise<WorkRow[]> {
   const q = `%${query.trim()}%`;
   return sql<WorkRow>(
     `select w.id, w.title, ${artistName} as artist, w.artist_id, w.style_id, s.name as style_name,
@@ -59,13 +64,14 @@ export async function listWorks(query = "", styleId = ""): Promise<WorkRow[]> {
        left join versions v on v.work_id = w.id
       where ($1 = '%%' or lower(w.title) like lower($1) or lower(${artistName}) like lower($1) or lower(coalesce(s.name, '')) like lower($1))
         and ($2 = '' or w.style_id = $2)
+        and ${visible("w", "is_sample")}
       group by w.id, w.title, a.name, w.artist, w.artist_id, w.style_id, s.name, w.spotify_url, w.youtube_url, w.notes, w.is_sample, w.created_at
       order by coalesce(s.name, 'zzz') asc, w.title asc`,
-    [q, styleId],
+    [q, styleId, space.kind, space.id],
   );
 }
 
-export async function getWork(id: string) {
+export async function getWork(id: string, space: Space) {
   const works = await sql<{
     id: string;
     title: string;
@@ -83,8 +89,9 @@ export async function getWork(id: string) {
        from works w
        left join artists a on a.id = w.artist_id
        left join styles s on s.id = w.style_id
-      where w.id = $1`,
-    [id],
+      where w.id = $1
+        and ${visible("w", "is_sample")}`,
+    [id, "", space.kind, space.id],
   );
   const work = works[0];
   if (!work) return null;
@@ -101,14 +108,16 @@ export async function getWork(id: string) {
   return { ...work, versions };
 }
 
-export async function listVersions(): Promise<VersionRow[]> {
+export async function listVersions(space: Space): Promise<VersionRow[]> {
   return sql<VersionRow>(
     `select v.id, v.work_id, w.title as work_title, ${artistName} as work_artist, v.name, v.file_name,
             v.mime_type, v.duration_seconds, v.byte_size, v.is_sample, v.created_at
        from versions v
        join works w on w.id = v.work_id
        left join artists a on a.id = w.artist_id
+      where ${visible("w", "is_sample")}
       order by w.title asc, v.created_at asc`,
+    ["", "", space.kind, space.id],
   );
 }
 

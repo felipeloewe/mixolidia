@@ -1,25 +1,28 @@
 import { getWork } from "@/lib/queries";
-import { ready, sql } from "@/lib/db";
+import { sql } from "@/lib/db";
 import { normalizeSpotifyUrl, normalizeYoutubeUrl } from "@/lib/links";
+import { guard } from "@/lib/guard";
+import { workVisible } from "@/lib/access";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
-  await ready();
+export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
+  const auth = await guard(request);
+  if (auth instanceof Response) return auth;
   const { id } = await context.params;
-  const work = await getWork(id);
+  const work = await getWork(id, auth.space);
   if (!work) return Response.json({ error: "No está esa canción." }, { status: 404 });
   return Response.json({ work });
 }
 
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
-  await ready();
+  const auth = await guard(request);
+  if (auth instanceof Response) return auth;
   const { id } = await context.params;
+  if (!(await workVisible(id, auth.space))) return Response.json({ error: "No está esa canción." }, { status: 404 });
   const body = (await request.json().catch(() => null)) as
     | { title?: string; artistId?: string; styleId?: string; notes?: string; spotifyUrl?: string; youtubeUrl?: string }
     | null;
-  const existing = await sql("select id from works where id = $1", [id]);
-  if (existing.length === 0) return Response.json({ error: "No está esa canción." }, { status: 404 });
 
   if (body && body.title === undefined && (body.spotifyUrl !== undefined || body.youtubeUrl !== undefined)) {
     const spotifyUrl = normalizeSpotifyUrl(body.spotifyUrl ?? "");

@@ -1,22 +1,27 @@
-import { ready, sql } from "@/lib/db";
+import { sql } from "@/lib/db";
 import { newId } from "@/lib/ids";
+import { guard } from "@/lib/guard";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
-  await ready();
+export async function GET(request: Request) {
+  const auth = await guard(request);
+  if (auth instanceof Response) return auth;
   const setlists = await sql(
     `select s.id, s.name, s.venue, s.show_date, count(i.id) as item_count
        from setlists s
        left join setlist_items i on i.setlist_id = s.id
+      where s.is_sample = true or s.owner_kind = '' or (s.owner_kind = $1 and s.owner_id = $2)
       group by s.id, s.name, s.venue, s.show_date, s.created_at
       order by s.show_date is null, s.show_date desc, s.created_at desc`,
+    [auth.space.kind, auth.space.id],
   );
   return Response.json({ setlists });
 }
 
 export async function POST(request: Request) {
-  await ready();
+  const auth = await guard(request);
+  if (auth instanceof Response) return auth;
   const body = (await request.json().catch(() => null)) as
     | { name?: string; venue?: string; showDate?: string; notes?: string }
     | null;
@@ -31,8 +36,8 @@ export async function POST(request: Request) {
   }
   const showDate = rawDate || null;
   await sql(
-    "insert into setlists (id, name, venue, show_date, notes) values ($1, $2, $3, $4, $5)",
-    [id, name, (body?.venue ?? "").trim().slice(0, 80), showDate, (body?.notes ?? "").trim().slice(0, 500)],
+    "insert into setlists (id, name, venue, show_date, notes, owner_kind, owner_id, is_sample) values ($1, $2, $3, $4, $5, $6, $7, false)",
+    [id, name, (body?.venue ?? "").trim().slice(0, 80), showDate, (body?.notes ?? "").trim().slice(0, 500), auth.space.kind, auth.space.id],
   );
   return Response.json({ id }, { status: 201 });
 }
