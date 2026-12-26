@@ -13,6 +13,13 @@ export type PlaylistRecord = {
   dj_crossfade_seconds: number;
 };
 
+export const DJ_TRANSITIONS = ["cut", "crossfade", "fade", "echo"] as const;
+export type DjTransition = (typeof DJ_TRANSITIONS)[number];
+
+export function isDjTransition(value: string): value is DjTransition {
+  return (DJ_TRANSITIONS as readonly string[]).includes(value);
+}
+
 export const DJ_EFFECTS = ["none", "echo", "filter", "radio"] as const;
 export type DjEffect = (typeof DJ_EFFECTS)[number];
 

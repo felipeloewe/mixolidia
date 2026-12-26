@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { usePlayer } from "@/components/player";
-import type { DjEffect } from "@/lib/dj-playback";
+import { DJ_TRANSITIONS, type DjEffect, type DjTransition } from "@/lib/dj-playback";
 
 type Item = {
   id: string;
@@ -54,6 +54,7 @@ export default function DjPlaylistPage() {
   const [items, setItems] = useState<Item[]>([]);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [crossfade, setCrossfade] = useState("4");
+  const [transition, setTransition] = useState<DjTransition>("cut");
   const [error, setError] = useState("");
   const [saved, setSaved] = useState("");
   const [ready, setReady] = useState(false);
@@ -61,7 +62,7 @@ export default function DjPlaylistPage() {
   async function load() {
     const response = await fetch(`/api/playlists/${params.id}`);
     const data = (await response.json()) as {
-      playlist?: { name: string; dj_crossfade_seconds: number; items: Item[] };
+      playlist?: { name: string; dj_crossfade_seconds: number; dj_transition: DjTransition; items: Item[] };
       error?: string;
     };
     if (!response.ok || !data.playlist) {
@@ -71,6 +72,7 @@ export default function DjPlaylistPage() {
     setName(data.playlist.name);
     setItems(data.playlist.items);
     setCrossfade(String(data.playlist.dj_crossfade_seconds || 0));
+    setTransition(data.playlist.dj_transition || "cut");
     setReady(true);
     const next: Record<string, Draft> = {};
     for (const item of data.playlist.items) {
@@ -112,7 +114,12 @@ export default function DjPlaylistPage() {
     const response = await fetch(`/api/playlists/${params.id}`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ action: "dj", crossfade: Number(crossfade), cues: cues() }),
+      body: JSON.stringify({
+        action: "dj",
+        transition,
+        crossfade: transition === "cut" ? 0 : Number(crossfade),
+        cues: cues(),
+      }),
     });
     const data = (await response.json()) as { error?: string };
     if (!response.ok) {
@@ -140,7 +147,8 @@ export default function DjPlaylistPage() {
           effect: draft?.effect ?? "none",
         };
       }),
-      Number(crossfade) || 0,
+      transition === "cut" ? 0 : Number(crossfade) || 0,
+      transition,
     );
   }
 
@@ -155,21 +163,50 @@ export default function DjPlaylistPage() {
       {saved ? <p className="muted">{saved}</p> : null}
       <section className="card form">
         <label>
-          Superponer la siguiente cuando falten estos segundos
-          <input
-            type="number"
-            min={0}
-            max={12}
-            step={1}
-            value={crossfade}
+          Transición entre temas
+          <select
+            value={transition}
             disabled={!ready}
             onChange={(event) => {
-              setCrossfade(event.target.value);
+              const next = event.target.value as DjTransition;
+              setTransition(next);
+              if (next !== "cut" && Number(crossfade) < 1) setCrossfade("4");
               setSaved("");
             }}
-          />
+          >
+            {DJ_TRANSITIONS.map((item) => (
+              <option key={item.id} value={item.id}>{item.label}</option>
+            ))}
+          </select>
         </label>
-        <p className="muted">Con 0, cada tema espera a que termine el anterior. Si cortas un tema, el resto queda en silencio.</p>
+        {transition === "cut" ? (
+          <p className="muted">El tema siguiente entra apenas termina o se corta el anterior.</p>
+        ) : (
+          <label>
+            Duración de la transición, en segundos
+            <input
+              type="number"
+              min={1}
+              max={12}
+              step={1}
+              value={crossfade}
+              disabled={!ready}
+              onChange={(event) => {
+                setCrossfade(event.target.value);
+                setSaved("");
+              }}
+            />
+          </label>
+        )}
+        <p className="muted">
+          {transition === "crossfade"
+            ? "El tema que sale baja mientras el siguiente ya está entrando."
+            : transition === "fade"
+              ? "El tema baja hasta el silencio y después entra el siguiente, también de a poco."
+              : transition === "echo"
+                ? "El tema se va con un eco y el siguiente entra encima de esa cola."
+                : "Si cortas un tema, el resto queda en silencio."}
+        </p>
         <div className="row">
           <button className="btn" type="button" disabled={!ready || items.length === 0} onClick={() => void playMix()}>Escuchar mix DJ</button>
           <button className="ghost" type="button" disabled={!ready} onClick={() => void save()}>Guardar mix</button>

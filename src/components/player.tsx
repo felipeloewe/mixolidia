@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { DjPlayback, type DjTrack } from "@/lib/dj-playback";
+import { DJ_TRANSITIONS, DjPlayback, type DjTrack, type DjTransition } from "@/lib/dj-playback";
 import { spotifyEmbedUrl, youtubeEmbedUrl } from "@/lib/links";
 
 export type Track = {
@@ -18,7 +18,7 @@ type PlayerApi = {
   index: number;
   playing: boolean;
   playQueue: (tracks: Track[], start?: number) => void;
-  playDj: (tracks: DjTrack[], crossfade: number) => void;
+  playDj: (tracks: DjTrack[], crossfade: number, transition: DjTransition) => void;
   toggle: () => void;
   next: () => void;
   prev: () => void;
@@ -50,6 +50,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const [duration, setDuration] = useState(0);
   const [source, setSource] = useState<"spotify" | "youtube">("spotify");
   const [djMode, setDjMode] = useState(false);
+  const [djTransition, setDjTransition] = useState<DjTransition>("cut");
 
   const current = queue[index] ?? null;
   const external = Boolean(current && !current.versionId);
@@ -90,6 +91,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     setPlaying(snap.playing);
     setProgress(snap.progress);
     setDuration(snap.duration);
+    setDjTransition(snap.transition);
     setQueue((currentQueue) => {
       if (currentQueue[snap.index]?.title === snap.track?.title) return currentQueue;
       return currentQueue;
@@ -149,7 +151,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         const track = tracks[start];
         if (track) load(track, true);
       },
-      playDj(tracks, crossfade) {
+      playDj(tracks, crossfade, transition) {
         const audio = audioRef.current;
         audio?.pause();
         const mapped = tracks.map((track) => ({
@@ -164,7 +166,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         setIndex(0);
         setDjMode(true);
         djModeRef.current = true;
-        void djRef.current?.play(tracks, crossfade).then(() => syncDj()).catch(() => setPlaying(false));
+        setDjTransition(transition);
+        void djRef.current?.play(tracks, crossfade, transition).then(() => syncDj()).catch(() => setPlaying(false));
       },
       toggle() {
         if (djModeRef.current) {
@@ -214,7 +217,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
           <div>
             <strong>{current.title}</strong>
             <div className="muted">
-              {djMode ? "Mix DJ · " : ""}
+              {djMode ? `Mix DJ · ${DJ_TRANSITIONS.find((item) => item.id === djTransition)?.label ?? "Corte en seco"} · ` : ""}
               {current.versionName}
               {current.artist ? ` · ${current.artist}` : ""}
             </div>

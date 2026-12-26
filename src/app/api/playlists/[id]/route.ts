@@ -6,6 +6,7 @@ import type { Space } from "@/lib/auth";
 import {
   deletePlaylist,
   isDjEffect,
+  isDjTransition,
   loadManagedPlaylist,
   pausePlaylist,
 } from "@/lib/playlist-log";
@@ -27,8 +28,8 @@ type ItemRow = {
 };
 
 async function load(id: string) {
-  const playlists = await sql<{ id: string; name: string; dj_crossfade_seconds: number }>(
-    "select id, name, dj_crossfade_seconds from playlists where id = $1",
+  const playlists = await sql<{ id: string; name: string; dj_crossfade_seconds: number; dj_transition: string }>(
+    "select id, name, dj_crossfade_seconds, dj_transition from playlists where id = $1",
     [id],
   );
   const playlist = playlists[0];
@@ -90,6 +91,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
         remove?: boolean;
         action?: string;
         crossfade?: number;
+        transition?: string;
         cues?: { id: string; cueStart?: number; cueEnd?: number | null; effect?: string }[];
       }
     | null;
@@ -104,9 +106,16 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   }
 
   if (body?.action === "dj") {
+    const transition = body.transition ?? "cut";
+    if (!isDjTransition(transition)) {
+      return Response.json({ error: "Esa transición no está disponible." }, { status: 400 });
+    }
     const crossfade = Number(body.crossfade ?? 0);
     if (!Number.isFinite(crossfade) || crossfade < 0 || crossfade > 12) {
-      return Response.json({ error: "La superposición tiene que estar entre 0 y 12 segundos." }, { status: 400 });
+      return Response.json({ error: "La transición tiene que durar entre 0 y 12 segundos." }, { status: 400 });
+    }
+    if (transition !== "cut" && crossfade < 1) {
+      return Response.json({ error: "Una transición suave necesita al menos 1 segundo." }, { status: 400 });
     }
     const cues = Array.isArray(body.cues) ? body.cues : [];
     const known = new Set(playlist.items.map((item) => item.id));
@@ -127,7 +136,11 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
         [cue.id, start, end, effect, id],
       );
     }
-    await sql("update playlists set dj_crossfade_seconds = $2 where id = $1", [id, crossfade]);
+    await sql("update playlists set dj_crossfade_seconds = $2, dj_transition = $3 where id = $1", [
+      id,
+      transition === "cut" ? 0 : crossfade,
+      transition,
+    ]);
     return Response.json({ ok: true });
   }
 
