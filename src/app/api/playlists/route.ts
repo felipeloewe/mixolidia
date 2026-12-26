@@ -13,7 +13,8 @@ export async function GET(request: Request) {
        left join playlist_items i on i.playlist_id = p.id
        left join versions v on v.id = i.version_id
        left join works w on w.id = v.work_id and w.status = 'active'
-      where p.is_sample = true or p.owner_kind = '' or (p.owner_kind = $1 and p.owner_id = $2)
+      where p.status = 'active'
+        and (p.is_sample = true or p.owner_kind = '' or (p.owner_kind = $1 and p.owner_id = $2))
       group by p.id, p.name, p.created_at
       order by p.created_at desc`,
     [auth.space.kind, auth.space.id],

@@ -31,8 +31,17 @@ export async function collectionVisible(
   id: string,
   space: Space,
 ): Promise<boolean> {
+  if (table === "playlists") {
+    const rows = await sql<{ owner_kind: string; owner_id: string; is_sample: boolean | number; status: string }>(
+      "select owner_kind, owner_id, is_sample, status from playlists where id = $1",
+      [id],
+    );
+    const row = rows[0];
+    if (!row || row.status === "paused") return false;
+    return ownedBy(space, row.owner_kind, row.owner_id, row.is_sample === true || row.is_sample === 1);
+  }
   const rows = await sql<{ owner_kind: string; owner_id: string; is_sample: boolean | number }>(
-    `select owner_kind, owner_id, is_sample from ${table} where id = $1`,
+    "select owner_kind, owner_id, is_sample from setlists where id = $1",
     [id],
   );
   const row = rows[0];

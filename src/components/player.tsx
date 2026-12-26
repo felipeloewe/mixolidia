@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { DjPlayback, type DjTrack } from "@/lib/dj-playback";
 import { spotifyEmbedUrl, youtubeEmbedUrl } from "@/lib/links";
 
 export type Track = {
@@ -17,6 +18,7 @@ type PlayerApi = {
   index: number;
   playing: boolean;
   playQueue: (tracks: Track[], start?: number) => void;
+  playDj: (tracks: DjTrack[], crossfade: number) => void;
   toggle: () => void;
   next: () => void;
   prev: () => void;
@@ -38,6 +40,7 @@ function embedFor(track: Track, source: "spotify" | "youtube") {
 
 export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const djRef = useRef<DjPlayback | null>(null);
   const queueRef = useRef<Track[]>([]);
   const indexRef = useRef(0);
   const [queue, setQueue] = useState<Track[]>([]);
@@ -46,6 +49,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const [progress, setProgress] = useState(0);
   const [duration, setDuration] = useState(0);
   const [source, setSource] = useState<"spotify" | "youtube">("spotify");
+  const [djMode, setDjMode] = useState(false);
 
   const current = queue[index] ?? null;
   const external = Boolean(current && !current.versionId);
@@ -78,14 +82,33 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
+  function syncDj() {
+    const snap = djRef.current?.snapshot();
+    if (!snap?.track) return;
+    setIndex(snap.index);
+    indexRef.current = snap.index;
+    setPlaying(snap.playing);
+    setProgress(snap.progress);
+    setDuration(snap.duration);
+    setQueue((currentQueue) => {
+      if (currentQueue[snap.index]?.title === snap.track?.title) return currentQueue;
+      return currentQueue;
+    });
+  }
+
   useEffect(() => {
     const audio = new Audio();
     audioRef.current = audio;
+    const dj = new DjPlayback();
+    djRef.current = dj;
+    const unsubscribe = dj.subscribe(() => syncDj());
     const onTime = () => {
+      if (djRef.current && djModeRef.current) return;
       setProgress(audio.currentTime);
       setDuration(Number.isFinite(audio.duration) ? audio.duration : 0);
     };
     const onEnded = () => {
+      if (djModeRef.current) return;
       const nextIndex = indexRef.current + 1;
       const tracks = queueRef.current;
       if (nextIndex < tracks.length) {
@@ -102,8 +125,13 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       audio.pause();
       audio.removeEventListener("timeupdate", onTime);
       audio.removeEventListener("ended", onEnded);
+      unsubscribe();
+      dj.stop();
     };
   }, []);
+
+  const djModeRef = useRef(false);
+  djModeRef.current = djMode;
 
   const api = useMemo<PlayerApi>(
     () => ({
@@ -111,6 +139,9 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       index,
       playing,
       playQueue(tracks, start = 0) {
+        djRef.current?.stop();
+        setDjMode(false);
+        djModeRef.current = false;
         queueRef.current = tracks;
         indexRef.current = start;
         setQueue(tracks);
@@ -118,7 +149,28 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         const track = tracks[start];
         if (track) load(track, true);
       },
+      playDj(tracks, crossfade) {
+        const audio = audioRef.current;
+        audio?.pause();
+        const mapped = tracks.map((track) => ({
+          versionId: track.versionId,
+          title: track.title,
+          versionName: track.versionName,
+          artist: track.artist,
+        }));
+        queueRef.current = mapped;
+        indexRef.current = 0;
+        setQueue(mapped);
+        setIndex(0);
+        setDjMode(true);
+        djModeRef.current = true;
+        void djRef.current?.play(tracks, crossfade).then(() => syncDj()).catch(() => setPlaying(false));
+      },
       toggle() {
+        if (djModeRef.current) {
+          void djRef.current?.toggle().then(() => syncDj());
+          return;
+        }
         const audio = audioRef.current;
         if (!audio || !current || !current.versionId) return;
         if (audio.paused) {
@@ -129,6 +181,10 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         }
       },
       next() {
+        if (djModeRef.current) {
+          void djRef.current?.next().then(() => syncDj());
+          return;
+        }
         const nextIndex = indexRef.current + 1;
         if (nextIndex >= queueRef.current.length) return;
         indexRef.current = nextIndex;
@@ -136,6 +192,10 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         load(queueRef.current[nextIndex], true);
       },
       prev() {
+        if (djModeRef.current) {
+          void djRef.current?.prev().then(() => syncDj());
+          return;
+        }
         const prevIndex = indexRef.current - 1;
         if (prevIndex < 0) return;
         indexRef.current = prevIndex;
@@ -154,6 +214,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
           <div>
             <strong>{current.title}</strong>
             <div className="muted">
+              {djMode ? "Mix DJ · " : ""}
               {current.versionName}
               {current.artist ? ` · ${current.artist}` : ""}
             </div>
@@ -165,6 +226,10 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
                 allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
                 allowFullScreen
               />
+            ) : djMode ? (
+              <div className="muted">
+                {formatClock(progress)} / {formatClock(duration)}
+              </div>
             ) : (
               <input
                 className="seek"
@@ -206,4 +271,12 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       ) : null}
     </PlayerContext.Provider>
   );
+}
+
+function formatClock(value: number) {
+  if (!Number.isFinite(value) || value < 0) return "0:00";
+  const total = Math.floor(value);
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  return `${minutes}:${String(seconds).padStart(2, "0")}`;
 }
