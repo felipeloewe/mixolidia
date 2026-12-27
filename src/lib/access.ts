@@ -31,6 +31,12 @@ export async function versionVisible(versionId: string, space: Space, app: AppId
   return workVisible(rows[0].work_id, space, app);
 }
 
+export async function trackVisible(trackId: string, space: Space, app: AppId = "playlist"): Promise<boolean> {
+  const rows = await sql<{ work_id: string }>("select work_id from work_tracks where id = $1", [trackId]);
+  if (!rows[0]) return false;
+  return workVisible(rows[0].work_id, space, app);
+}
+
 export async function collectionVisible(
   table: "playlists" | "setlists",
   id: string,

@@ -19,6 +19,7 @@ export type WorkRow = {
   notes: string;
   is_sample: boolean;
   version_count: number;
+  track_count: number;
   latest_version_id: string | null;
   latest_version_name: string | null;
 };
@@ -58,6 +59,7 @@ export async function listWorks(query: string, styleId: string, space: Space, ap
     `select w.id, w.title, ${artistName} as artist, w.artist_id, w.style_id, s.name as style_name, w.song_kind,
             w.spotify_url, w.youtube_url, w.notes, w.is_sample,
             count(v.id) as version_count,
+            (select count(*) from work_tracks t where t.work_id = w.id) as track_count,
             (select v2.id from versions v2 where v2.work_id = w.id order by v2.created_at desc limit 1) as latest_version_id,
             (select v2.name from versions v2 where v2.work_id = w.id order by v2.created_at desc limit 1) as latest_version_name
        from works w

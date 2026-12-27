@@ -79,6 +79,7 @@ export async function ready(): Promise<void> {
     await mod.seedIfEmpty();
     await mod.linkWorksToCatalog();
     await mod.seedSetlistIfEmpty();
+    await mod.seedSetlistTracksIfEmpty();
   });
   await seedState.mixolidiaSeed;
 }

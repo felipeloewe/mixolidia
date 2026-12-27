@@ -203,3 +203,24 @@ export async function seedSetlistIfEmpty(): Promise<void> {
     `${insertIgnore("setlist_items")} (id, setlist_id, version_id, position, stage_note) values ('sli_set_2', 'sl_set_sala', 'ver_set_own', 1, 'Cierre con el tema propio.')${conflictNothing()}`,
   );
 }
+
+export async function seedSetlistTracksIfEmpty(): Promise<void> {
+  const works = await sql<{ id: string }>("select id from works where id = 'work_set_cover'");
+  if (!works[0]) return;
+  const rows = await sql<{ n: number }>("select count(*) as n from work_tracks where work_id = 'work_set_cover'");
+  if ((rows[0]?.n ?? 0) > 0) return;
+  const tracks = [
+    { id: "trk_set_bajo", name: "Bajo", freq: 98, file: "la-balsa-bajo.wav", position: 0 },
+    { id: "trk_set_guitarra", name: "Guitarra", freq: 196, file: "la-balsa-guitarra.wav", position: 1 },
+    { id: "trk_set_voz", name: "Voz", freq: 294, file: "la-balsa-voz.wav", position: 2 },
+  ];
+  for (const track of tracks) {
+    const audio = wav(track.freq, 4);
+    await sql(
+      `${insertIgnore("work_tracks")}
+        (id, work_id, name, file_name, mime_type, byte_size, audio, position, volume, muted, is_sample)
+       values ($1, 'work_set_cover', $2, $3, 'audio/wav', $4, $5, $6, 1, false, true)${conflictNothing()}`,
+      [track.id, track.name, track.file, audio.length, audio, track.position],
+    );
+  }
+}

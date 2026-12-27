@@ -31,6 +31,18 @@ type Work = {
 
 type Style = { id: string; name: string };
 type Artist = { id: string; name: string };
+type SongTrack = {
+  id: string;
+  name: string;
+  file_name: string;
+  byte_size: number;
+  volume: number;
+  bass: number;
+  mid: number;
+  treble: number;
+  muted: boolean;
+  is_sample: boolean;
+};
 
 export default function WorkPage() {
   const params = useParams<{ id: string }>();
@@ -52,6 +64,12 @@ export default function WorkPage() {
   const [setlistApp, setSetlistApp] = useState(false);
   const [songKind, setSongKind] = useState("cover");
   const [artistName, setArtistName] = useState("");
+  const [tracks, setTracks] = useState<SongTrack[]>([]);
+  const [trackName, setTrackName] = useState("");
+  const [trackFile, setTrackFile] = useState<File | null>(null);
+  const [trackError, setTrackError] = useState("");
+  const [trackBusy, setTrackBusy] = useState(false);
+  const [trackKey, setTrackKey] = useState(0);
 
   async function load() {
     const response = await fetch(`/api/works/${params.id}`);
@@ -68,6 +86,17 @@ export default function WorkPage() {
     setSongKind(data.work.song_kind === "original" ? "original" : "cover");
     setArtistName(data.work.artist ?? "");
     if (siteKind(window.location.host) !== "setlist") await loadArtists(data.work.style_id ?? "");
+    else await loadTracks();
+  }
+
+  async function loadTracks() {
+    const response = await fetch(`/api/works/${params.id}/tracks`);
+    if (!response.ok) {
+      setTracks([]);
+      return;
+    }
+    const data = (await response.json()) as { tracks: SongTrack[] };
+    setTracks(data.tracks);
   }
 
   async function loadArtists(nextStyle: string) {
@@ -122,6 +151,70 @@ export default function WorkPage() {
       return;
     }
     await load();
+  }
+
+  async function uploadTrack(event: FormEvent) {
+    event.preventDefault();
+    if (!trackFile) {
+      setTrackError("Elige un archivo de audio.");
+      return;
+    }
+    setTrackBusy(true);
+    setTrackError("");
+    const body = new FormData();
+    body.set("name", trackName);
+    body.set("file", trackFile);
+    const response = await fetch(`/api/works/${params.id}/tracks`, { method: "POST", body });
+    const data = (await response.json()) as { error?: string };
+    setTrackBusy(false);
+    if (!response.ok) {
+      setTrackError(data.error ?? "No se pudo subir la pista.");
+      return;
+    }
+    setTrackName("");
+    setTrackFile(null);
+    setTrackKey((value) => value + 1);
+    await loadTracks();
+  }
+
+  async function saveTrack(track: SongTrack, patch: Partial<Pick<SongTrack, "volume" | "bass" | "mid" | "treble" | "muted">>) {
+    const next = { ...track, ...patch };
+    setTracks((current) => current.map((item) => (item.id === track.id ? next : item)));
+    player.setTrackMix(track.id, next);
+    const response = await fetch(`/api/tracks/${track.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ volume: next.volume, bass: next.bass, mid: next.mid, treble: next.treble, muted: next.muted }),
+    });
+    if (!response.ok) await loadTracks();
+  }
+
+  async function deleteTrack(track: SongTrack) {
+    setTrackError("");
+    const response = await fetch(`/api/tracks/${track.id}`, { method: "DELETE" });
+    const data = (await response.json()) as { error?: string };
+    if (!response.ok) {
+      setTrackError(data.error ?? "No se pudo eliminar la pista.");
+      return;
+    }
+    await loadTracks();
+  }
+
+  function playTracks(list = tracks) {
+    if (!work || list.length === 0) return;
+    player.playMultitrack({
+      title: work.title,
+      artist: work.artist,
+      tracks: list.map((track) => ({
+        id: track.id,
+        name: track.name,
+        volume: track.volume,
+        bass: track.bass,
+        mid: track.mid,
+        treble: track.treble,
+        muted: track.muted,
+      })),
+    });
   }
 
   async function upload(event: FormEvent) {
@@ -253,6 +346,104 @@ export default function WorkPage() {
           </button>
         ) : null}
       </form>
+
+      {setlistApp ? (
+        <section className="card stack">
+          <h2>Multitrack</h2>
+          <p className="muted">Hasta 10 pistas de la misma canción. Se reproducen juntas y cada una tiene su volumen, graves, medios y agudos.</p>
+          <form className="form" onSubmit={uploadTrack}>
+            <label>
+              Nombre de la pista
+              <input value={trackName} onChange={(event) => setTrackName(event.target.value)} placeholder="Voz, guitarra, bajo…" />
+            </label>
+            <label>
+              Archivo de la pista
+              <input
+                key={trackKey}
+                type="file"
+                accept="audio/*,.mp3,.wav,.ogg,.m4a,.flac,.aac,.webm"
+                onChange={(event) => setTrackFile(event.target.files?.[0] ?? null)}
+              />
+            </label>
+            {trackError ? <p className="muted">{trackError}</p> : null}
+            <button className="btn" type="submit" disabled={trackBusy || tracks.length >= 10}>
+              {tracks.length >= 10 ? "Ya hay 10 pistas" : trackBusy ? "Subiendo…" : "Guardar pista"}
+            </button>
+          </form>
+          {tracks.length > 0 ? (
+            <button className="btn" type="button" onClick={() => playTracks()}>Reproducir multitrack</button>
+          ) : null}
+          <div className="list">
+            {tracks.map((track) => (
+              <article className="item" key={track.id}>
+                <div>
+                  <strong>{track.name}</strong>
+                  <div className="muted">
+                    {track.file_name} · {(track.byte_size / 1024).toFixed(0)} KB
+                    {track.is_sample ? " · ejemplo" : ""}
+                  </div>
+                  <div className="mixer">
+                    <label>
+                      Volumen {Math.round(track.volume * 100)}%
+                      <input
+                        type="range"
+                        min={0}
+                        max={150}
+                        step={1}
+                        value={Math.round(track.volume * 100)}
+                        aria-label={`Volumen de ${track.name}`}
+                        onChange={(event) => void saveTrack(track, { volume: Number(event.target.value) / 100 })}
+                      />
+                    </label>
+                    <label>
+                      Graves {track.bass > 0 ? `+${track.bass}` : track.bass} dB
+                      <input
+                        type="range"
+                        min={-12}
+                        max={12}
+                        step={1}
+                        value={track.bass}
+                        aria-label={`Graves de ${track.name}`}
+                        onChange={(event) => void saveTrack(track, { bass: Number(event.target.value) })}
+                      />
+                    </label>
+                    <label>
+                      Medios {track.mid > 0 ? `+${track.mid}` : track.mid} dB
+                      <input
+                        type="range"
+                        min={-12}
+                        max={12}
+                        step={1}
+                        value={track.mid}
+                        aria-label={`Medios de ${track.name}`}
+                        onChange={(event) => void saveTrack(track, { mid: Number(event.target.value) })}
+                      />
+                    </label>
+                    <label>
+                      Agudos {track.treble > 0 ? `+${track.treble}` : track.treble} dB
+                      <input
+                        type="range"
+                        min={-12}
+                        max={12}
+                        step={1}
+                        value={track.treble}
+                        aria-label={`Agudos de ${track.name}`}
+                        onChange={(event) => void saveTrack(track, { treble: Number(event.target.value) })}
+                      />
+                    </label>
+                  </div>
+                </div>
+                <div className="actions">
+                  <button className="ghost" type="button" onClick={() => void saveTrack(track, { muted: !track.muted })}>
+                    {track.muted ? "Activar" : "Silenciar"}
+                  </button>
+                  <button className="danger" type="button" onClick={() => void deleteTrack(track)}>Quitar</button>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       <form className="card form" onSubmit={upload}>
         <h2>Subir una versión</h2>

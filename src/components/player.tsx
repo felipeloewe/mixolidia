@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { clampMix, DJ_TRANSITIONS, DjPlayback, type DjMix, type DjTrack, type DjTransition } from "@/lib/dj-playback";
+import { MultitrackPlayback, type MultiTrack } from "@/lib/multitrack";
 import { spotifyEmbedUrl, youtubeEmbedUrl } from "@/lib/links";
 
 export type Track = {
@@ -20,7 +21,9 @@ type PlayerApi = {
   playing: boolean;
   playQueue: (tracks: Track[], start?: number) => void;
   playDj: (tracks: DjTrack[], crossfade: number, transition: DjTransition) => void;
+  playMultitrack: (song: { title: string; artist: string; tracks: MultiTrack[] }) => void;
   setDjMix: (index: number, mix: DjMix) => void;
+  setTrackMix: (id: string, mix: Pick<MultiTrack, "volume" | "bass" | "mid" | "treble" | "muted">) => void;
   toggle: () => void;
   next: () => void;
   prev: () => void;
@@ -50,6 +53,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     volume: GainNode;
   } | null>(null);
   const djRef = useRef<DjPlayback | null>(null);
+  const multiRef = useRef<MultitrackPlayback | null>(null);
   const queueRef = useRef<Track[]>([]);
   const indexRef = useRef(0);
   const [queue, setQueue] = useState<Track[]>([]);
@@ -59,6 +63,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const [duration, setDuration] = useState(0);
   const [source, setSource] = useState<"spotify" | "youtube">("spotify");
   const [djMode, setDjMode] = useState(false);
+  const [multiMode, setMultiMode] = useState(false);
   const [djTransition, setDjTransition] = useState<DjTransition>("cut");
 
   const current = queue[index] ?? null;
@@ -126,6 +131,14 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     graph.treble.gain.setValueAtTime(mix.treble, graph.ctx.currentTime);
   }
 
+  function syncMulti() {
+    const snap = multiRef.current?.snapshot();
+    if (!snap) return;
+    setPlaying(snap.playing);
+    setProgress(snap.progress);
+    setDuration(snap.duration);
+  }
+
   function syncDj() {
     const snap = djRef.current?.snapshot();
     if (!snap?.track) return;
@@ -146,14 +159,17 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     audioRef.current = audio;
     const dj = new DjPlayback();
     djRef.current = dj;
+    const multi = new MultitrackPlayback();
+    multiRef.current = multi;
     const unsubscribe = dj.subscribe(() => syncDj());
+    const unsubscribeMulti = multi.subscribe(() => syncMulti());
     const onTime = () => {
-      if (djRef.current && djModeRef.current) return;
+      if ((djRef.current && djModeRef.current) || multiModeRef.current) return;
       setProgress(audio.currentTime);
       setDuration(Number.isFinite(audio.duration) ? audio.duration : 0);
     };
     const onEnded = () => {
-      if (djModeRef.current) return;
+      if (djModeRef.current || multiModeRef.current) return;
       const nextIndex = indexRef.current + 1;
       const tracks = queueRef.current;
       if (nextIndex < tracks.length) {
@@ -171,12 +187,16 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       audio.removeEventListener("timeupdate", onTime);
       audio.removeEventListener("ended", onEnded);
       unsubscribe();
+      unsubscribeMulti();
       dj.stop();
+      multi.stop();
     };
   }, []);
 
   const djModeRef = useRef(false);
   djModeRef.current = djMode;
+  const multiModeRef = useRef(false);
+  multiModeRef.current = multiMode;
 
   const api = useMemo<PlayerApi>(
     () => ({
@@ -185,8 +205,11 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       playing,
       playQueue(tracks, start = 0) {
         djRef.current?.stop();
+        multiRef.current?.stop();
         setDjMode(false);
         djModeRef.current = false;
+        setMultiMode(false);
+        multiModeRef.current = false;
         queueRef.current = tracks;
         indexRef.current = start;
         setQueue(tracks);
@@ -194,9 +217,32 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         const track = tracks[start];
         if (track) load(track, true);
       },
+      playMultitrack(song) {
+        const audio = audioRef.current;
+        audio?.pause();
+        djRef.current?.stop();
+        setDjMode(false);
+        djModeRef.current = false;
+        setMultiMode(true);
+        multiModeRef.current = true;
+        const mapped = [{
+          versionId: "multitrack",
+          title: song.title,
+          versionName: `Multitrack · ${song.tracks.length} ${song.tracks.length === 1 ? "pista" : "pistas"}`,
+          artist: song.artist,
+        }];
+        queueRef.current = mapped;
+        indexRef.current = 0;
+        setQueue(mapped);
+        setIndex(0);
+        void multiRef.current?.play(song.tracks).then(() => syncMulti()).catch(() => setPlaying(false));
+      },
       playDj(tracks, crossfade, transition) {
         const audio = audioRef.current;
         audio?.pause();
+        multiRef.current?.stop();
+        setMultiMode(false);
+        multiModeRef.current = false;
         const mapped = tracks.map((track) => ({
           versionId: track.versionId,
           title: track.title,
@@ -215,7 +261,14 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       setDjMix(index, mix) {
         djRef.current?.setMix(index, mix);
       },
+      setTrackMix(id, mix) {
+        multiRef.current?.setMix(id, mix);
+      },
       toggle() {
+        if (multiModeRef.current) {
+          void multiRef.current?.toggle().then(() => syncMulti());
+          return;
+        }
         if (djModeRef.current) {
           void djRef.current?.toggle().then(() => syncDj());
           return;
@@ -230,6 +283,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         }
       },
       next() {
+        if (multiModeRef.current) return;
         if (djModeRef.current) {
           void djRef.current?.next().then(() => syncDj());
           return;
@@ -241,6 +295,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         load(queueRef.current[nextIndex], true);
       },
       prev() {
+        if (multiModeRef.current) return;
         if (djModeRef.current) {
           void djRef.current?.prev().then(() => syncDj());
           return;
@@ -279,6 +334,19 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
               <div className="muted">
                 {formatClock(progress)} / {formatClock(duration)}
               </div>
+            ) : multiMode ? (
+              <input
+                className="seek"
+                type="range"
+                min={0}
+                max={duration || 0}
+                step={0.1}
+                value={Math.min(progress, duration || 0)}
+                aria-label="Avance del multitrack"
+                onChange={(event) => {
+                  void multiRef.current?.seek(Number(event.target.value)).then(() => syncMulti());
+                }}
+              />
             ) : (
               <input
                 className="seek"
