@@ -40,6 +40,7 @@ export async function GET(request: Request, context: { params: Promise<{ kind: s
   const auth = await guard(request);
   if (auth instanceof Response) return auth;
   const { kind, id } = await context.params;
+  if (auth.app === "setlist" && kind === "band") return Response.json({ error: "Setlist no usa bandas." }, { status: 404 });
   const detail = await load(kind, id, auth.user.id, auth.user.is_superadmin);
   if (!detail) return Response.json({ error: "No está ese grupo." }, { status: 404 });
   return Response.json(detail);
@@ -51,6 +52,7 @@ export async function POST(request: Request, context: { params: Promise<{ kind: 
   const { kind: kindValue, id } = await context.params;
   const kind = parseKind(kindValue);
   if (!kind) return Response.json({ error: "No está ese grupo." }, { status: 404 });
+  if (auth.app === "setlist" && kind === "band") return Response.json({ error: "Setlist no usa bandas." }, { status: 404 });
   const mine = await membership(kind, id, auth.user.id);
   const canAdmin = auth.user.is_superadmin || mine?.role === "admin";
   if (!canAdmin) return Response.json({ error: "Solo un admin puede hacer esto." }, { status: 403 });

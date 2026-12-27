@@ -69,7 +69,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
   const auth = await guard(request);
   if (auth instanceof Response) return auth;
   const { id } = await context.params;
-  if (!(await collectionVisible("playlists", id, auth.space))) {
+  if (!(await collectionVisible("playlists", id, auth.space, auth.app))) {
     return Response.json({ error: "No está esa playlist." }, { status: 404 });
   }
   const playlist = await load(id);
@@ -81,7 +81,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const auth = await guard(request);
   if (auth instanceof Response) return auth;
   const { id } = await context.params;
-  if (!(await collectionVisible("playlists", id, auth.space))) {
+  if (!(await collectionVisible("playlists", id, auth.space, auth.app))) {
     return Response.json({ error: "No está esa playlist." }, { status: 404 });
   }
   const playlist = await load(id);
@@ -111,7 +111,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     | null;
 
   if (body?.action === "pause") {
-    const managed = await loadManagedPlaylist(id, auth.space);
+    const managed = await loadManagedPlaylist(id, auth.space, auth.app);
     if (!managed || managed.status !== "active") {
       return Response.json({ error: "No está esa playlist." }, { status: 404 });
     }
@@ -215,7 +215,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   }
 
   const versionId = body?.versionId ?? "";
-  if (!(await versionVisible(versionId, space))) return Response.json({ error: "Elige una versión." }, { status: 400 });
+  if (!(await versionVisible(versionId, space, auth.app))) return Response.json({ error: "Elige una versión." }, { status: 400 });
   const max = await sql<{ n: number | null }>(
     "select max(position) as n from playlist_items where playlist_id = $1",
     [id],
@@ -231,7 +231,7 @@ export async function DELETE(request: Request, context: { params: Promise<{ id: 
   const auth = await guard(request);
   if (auth instanceof Response) return auth;
   const { id } = await context.params;
-  const playlist = await loadManagedPlaylist(id, auth.space);
+  const playlist = await loadManagedPlaylist(id, auth.space, auth.app);
   if (!playlist || playlist.status !== "active") {
     return Response.json({ error: "No está esa playlist." }, { status: 404 });
   }

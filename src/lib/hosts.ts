@@ -1,4 +1,5 @@
-export type SiteKind = "home" | "playlist" | "local";
+export type SiteKind = "home" | "playlist" | "setlist" | "local";
+export type AppId = "playlist" | "setlist";
 
 export function hostnameOf(host: string): string {
   return host.split(",")[0]?.trim().split(":")[0]?.toLowerCase() ?? "";
@@ -7,8 +8,13 @@ export function hostnameOf(host: string): string {
 export function siteKind(host: string): SiteKind {
   const name = hostnameOf(host);
   if (name === "mixolidia.cl" || name === "www.mixolidia.cl") return "home";
-  if (name === "playlist.mixolidia.cl") return "playlist";
+  if (name === "playlist.mixolidia.cl" || name === "playlist.localhost") return "playlist";
+  if (name === "setlist.mixolidia.cl" || name === "www.setlist.mixolidia.cl" || name === "setlist.localhost") return "setlist";
   return "local";
+}
+
+export function appOf(host: string): AppId {
+  return siteKind(host) === "setlist" ? "setlist" : "playlist";
 }
 
 export function requestHost(request: Request): string {
@@ -16,19 +22,38 @@ export function requestHost(request: Request): string {
 }
 
 export function homeOrigin(host: string): string {
-  return siteKind(host) === "local" ? "" : "https://mixolidia.cl";
+  return siteKind(host) === "local" || hostnameOf(host).endsWith(".localhost") ? "" : "https://mixolidia.cl";
+}
+
+function localOrigin(host: string, name: string): string {
+  const port = host.split(":")[1] || "3000";
+  return `http://${name}:${port}`;
 }
 
 export function playlistOrigin(host: string): string {
-  return siteKind(host) === "local" ? "" : "https://playlist.mixolidia.cl";
+  const kind = siteKind(host);
+  if (kind === "local") return "";
+  if (hostnameOf(host).endsWith(".localhost")) return localOrigin(host, "playlist.localhost");
+  return "https://playlist.mixolidia.cl";
+}
+
+export function setlistOrigin(host: string): string {
+  const kind = siteKind(host);
+  if (kind === "local" || hostnameOf(host).endsWith(".localhost")) return localOrigin(host, "setlist.localhost");
+  return "https://setlist.mixolidia.cl";
 }
 
 export function afterLoginPath(host: string): string {
-  return siteKind(host) === "local" ? "/biblioteca" : `${playlistOrigin(host)}/`;
+  if (siteKind(host) === "setlist") {
+    return hostnameOf(host).endsWith(".localhost") ? "/" : `${setlistOrigin(host)}/`;
+  }
+  return siteKind(host) === "local" ? "/biblioteca" : `${playlistOrigin(host) || ""}/`;
 }
 
 export function loginPath(host: string): string {
-  return siteKind(host) === "local" ? "/entrar" : `${homeOrigin(host)}/entrar`;
+  const kind = siteKind(host);
+  if (kind === "local" || hostnameOf(host).endsWith(".localhost")) return "/entrar";
+  return "https://mixolidia.cl/entrar";
 }
 
 export const APP_PREFIXES = [
@@ -53,4 +78,14 @@ export function isAppPath(pathname: string): boolean {
 
 export function isAuthPath(pathname: string): boolean {
   return AUTH_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+}
+
+export function isSetlistHiddenPath(pathname: string): boolean {
+  return (
+    pathname === "/artistas" ||
+    pathname.startsWith("/artistas/") ||
+    pathname === "/estilos" ||
+    pathname.startsWith("/estilos/") ||
+    pathname.startsWith("/grupos/band")
+  );
 }

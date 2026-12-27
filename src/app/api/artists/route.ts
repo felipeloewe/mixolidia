@@ -8,6 +8,7 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   const auth = await guard(request);
   if (auth instanceof Response) return auth;
+  if (auth.app === "setlist") return Response.json({ error: "Setlist no usa el catálogo de artistas." }, { status: 404 });
   const styleId = new URL(request.url).searchParams.get("style") ?? "";
   const artists = await listArtists(styleId);
   return Response.json({ artists });
@@ -16,6 +17,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const auth = await guard(request);
   if (auth instanceof Response) return auth;
+  if (auth.app === "setlist") return Response.json({ error: "Setlist no usa el catálogo de artistas." }, { status: 404 });
   const body = (await request.json().catch(() => null)) as { name?: string; styleIds?: string[] } | null;
   const name = body?.name?.trim() ?? "";
   const styleIds = [...new Set((body?.styleIds ?? []).map((id) => id.trim()).filter(Boolean))];

@@ -1,5 +1,6 @@
 import type { Space } from "./auth";
 import { sql, usingMysql } from "./db";
+import type { AppId } from "./hosts";
 
 function visible(alias: string, sample: string, kindParam = "$3", idParam = "$4"): string {
   return `(${alias}.${sample} = true or ${alias}.owner_kind = '' or (${alias}.owner_kind = ${kindParam} and ${alias}.owner_id = ${idParam}))`;
@@ -12,6 +13,7 @@ export type WorkRow = {
   artist_id: string | null;
   style_id: string | null;
   style_name: string | null;
+  song_kind: string;
   spotify_url: string;
   youtube_url: string;
   notes: string;
@@ -50,10 +52,10 @@ export type ArtistRow = {
 
 const artistName = "coalesce(a.name, w.artist)";
 
-export async function listWorks(query: string, styleId: string, space: Space): Promise<WorkRow[]> {
+export async function listWorks(query: string, styleId: string, space: Space, app: AppId = "playlist"): Promise<WorkRow[]> {
   const q = `%${query.trim()}%`;
   return sql<WorkRow>(
-    `select w.id, w.title, ${artistName} as artist, w.artist_id, w.style_id, s.name as style_name,
+    `select w.id, w.title, ${artistName} as artist, w.artist_id, w.style_id, s.name as style_name, w.song_kind,
             w.spotify_url, w.youtube_url, w.notes, w.is_sample,
             count(v.id) as version_count,
             (select v2.id from versions v2 where v2.work_id = w.id order by v2.created_at desc limit 1) as latest_version_id,
@@ -63,16 +65,17 @@ export async function listWorks(query: string, styleId: string, space: Space): P
        left join styles s on s.id = w.style_id
        left join versions v on v.work_id = w.id
       where ($1 = '%%' or lower(w.title) like lower($1) or lower(${artistName}) like lower($1) or lower(coalesce(s.name, '')) like lower($1))
-        and ($2 = '' or w.style_id = $2)
+        and ($2 = '' or w.style_id = $2 or w.song_kind = $2)
         and w.status = 'active'
+        and w.app = $5
         and ${visible("w", "is_sample")}
-      group by w.id, w.title, a.name, w.artist, w.artist_id, w.style_id, s.name, w.spotify_url, w.youtube_url, w.notes, w.is_sample, w.created_at
+      group by w.id, w.title, a.name, w.artist, w.artist_id, w.style_id, s.name, w.song_kind, w.spotify_url, w.youtube_url, w.notes, w.is_sample, w.created_at
       order by coalesce(s.name, 'zzz') asc, w.title asc`,
-    [q, styleId, space.kind, space.id],
+    [q, styleId, space.kind, space.id, app],
   );
 }
 
-export async function getWork(id: string, space: Space) {
+export async function getWork(id: string, space: Space, app: AppId = "playlist") {
   const works = await sql<{
     id: string;
     title: string;
@@ -80,20 +83,22 @@ export async function getWork(id: string, space: Space) {
     artist_id: string | null;
     style_id: string | null;
     style_name: string | null;
+    song_kind: string;
     spotify_url: string;
     youtube_url: string;
     notes: string;
     is_sample: boolean;
   }>(
-    `select w.id, w.title, ${artistName} as artist, w.artist_id, w.style_id, s.name as style_name,
+    `select w.id, w.title, ${artistName} as artist, w.artist_id, w.style_id, s.name as style_name, w.song_kind,
             w.spotify_url, w.youtube_url, w.notes, w.is_sample
        from works w
        left join artists a on a.id = w.artist_id
        left join styles s on s.id = w.style_id
       where w.id = $1
         and w.status = 'active'
+        and w.app = $4
         and ${visible("w", "is_sample", "$2", "$3")}`,
-    [id, space.kind, space.id],
+    [id, space.kind, space.id, app],
   );
   const work = works[0];
   if (!work) return null;
@@ -110,7 +115,7 @@ export async function getWork(id: string, space: Space) {
   return { ...work, versions };
 }
 
-export async function listVersions(space: Space): Promise<VersionRow[]> {
+export async function listVersions(space: Space, app: AppId = "playlist"): Promise<VersionRow[]> {
   return sql<VersionRow>(
     `select v.id, v.work_id, w.title as work_title, ${artistName} as work_artist, v.name, v.file_name,
             v.mime_type, v.duration_seconds, v.byte_size, v.is_sample, v.created_at
@@ -118,9 +123,10 @@ export async function listVersions(space: Space): Promise<VersionRow[]> {
        join works w on w.id = v.work_id
        left join artists a on a.id = w.artist_id
       where w.status = 'active'
+        and w.app = $3
         and ${visible("w", "is_sample", "$1", "$2")}
       order by w.title asc, v.created_at asc`,
-    [space.kind, space.id],
+    [space.kind, space.id, app],
   );
 }
 

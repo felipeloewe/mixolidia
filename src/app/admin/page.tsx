@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-type User = { id: string; name: string; email: string; status: string; is_superadmin: boolean | number };
+type User = { id: string; name: string; email: string; status: string; is_superadmin: boolean | number; setlist_access: boolean | number };
 type MemberRow = { id: string; name: string; user_id: string; role: string; user_name: string; email: string };
 
 export default function AdminPage() {
@@ -84,19 +84,34 @@ export default function AdminPage() {
           <article className="item" key={user.id}>
             <div>
               <strong>{user.name}</strong>
-              <div className="muted">{user.email} · {user.status}{user.is_superadmin ? " · superadmin" : ""}</div>
+              <div className="muted">
+                {user.email} · {user.status}
+                {user.is_superadmin ? " · superadmin" : ""}
+                {user.setlist_access || user.is_superadmin ? " · setlist habilitado" : " · setlist apagado"}
+              </div>
             </div>
             <div className="actions">
               {user.status !== "active" ? <button className="btn" type="button" onClick={() => void userAction(user.id, { action: "approve" })}>Aprobar</button> : null}
               {user.status !== "rejected" ? <button className="danger" type="button" onClick={() => void userAction(user.id, { action: "reject" })}>Rechazar</button> : null}
+              <button
+                className="ghost"
+                type="button"
+                onClick={() => void userAction(user.id, { setlistAccess: !(user.setlist_access === true || user.setlist_access === 1) })}
+              >
+                {user.setlist_access === true || user.setlist_access === 1 ? "Quitar setlist" : "Habilitar setlist"}
+              </button>
             </div>
           </article>
         ))}
       </section>
       <h2>Workflows</h2>
       {groupBlock("workflow", workflows)}
-      <h2>Bandas</h2>
-      {groupBlock("band", bands)}
+      {bands.length > 0 ? (
+        <>
+          <h2>Bandas</h2>
+          {groupBlock("band", bands)}
+        </>
+      ) : null}
     </div>
   );
 }

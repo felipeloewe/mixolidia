@@ -11,6 +11,7 @@ export type SessionUser = {
   name: string;
   status: UserStatus;
   is_superadmin: boolean;
+  setlist_access: boolean;
 };
 
 export type Space = { kind: "user" | "workflow" | "band"; id: string; name: string };
@@ -64,7 +65,7 @@ function cookieBits(request: Request, name: string, value: string, maxAge: numbe
     "SameSite=Lax",
     `Max-Age=${maxAge}`,
   ];
-  if (siteKind(host) !== "local") {
+  if (siteKind(host) !== "local" && !hostnameOf(host).endsWith(".localhost")) {
     parts.push("Secure", "Domain=.mixolidia.cl");
   }
   return parts.join("; ");
@@ -110,7 +111,7 @@ export async function currentUser(request: Request): Promise<SessionUser | null>
   const token = readCookie(request, SESSION_COOKIE);
   if (!token) return null;
   const rows = await sql<SessionUser & { expires_at: string | Date }>(
-    `select u.id, u.email, u.name, u.status, u.is_superadmin, s.expires_at
+    `select u.id, u.email, u.name, u.status, u.is_superadmin, u.setlist_access, s.expires_at
        from sessions s
        join users u on u.id = s.user_id
       where s.token_hash = $1`,
@@ -128,7 +129,12 @@ export async function currentUser(request: Request): Promise<SessionUser | null>
     name: row.name,
     status: row.status,
     is_superadmin: asBool(row.is_superadmin),
+    setlist_access: asBool(row.is_superadmin) || asBool((row as SessionUser & { setlist_access?: unknown }).setlist_access),
   };
+}
+
+export function canUseSetlist(user: SessionUser): boolean {
+  return user.is_superadmin || user.setlist_access;
 }
 
 export async function requireActiveUser(request: Request): Promise<SessionUser | Response> {

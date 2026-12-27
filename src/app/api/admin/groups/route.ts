@@ -1,6 +1,7 @@
 import { ready, sql } from "@/lib/db";
 import { requireSuperadmin } from "@/lib/auth";
 import { parseKind, setRole, type GroupRole } from "@/lib/groups";
+import { appOf, requestHost } from "@/lib/hosts";
 
 export const dynamic = "force-dynamic";
 
@@ -15,13 +16,15 @@ export async function GET(request: Request) {
        join users u on u.id = m.user_id
       order by w.name asc, m.role asc, u.name asc`,
   );
-  const bands = await sql(
-    `select b.id, b.name, m.user_id, m.role, u.name as user_name, u.email
-       from bands b
-       join band_members m on m.band_id = b.id
-       join users u on u.id = m.user_id
-      order by b.name asc, m.role asc, u.name asc`,
-  );
+  const bands = appOf(requestHost(request)) === "setlist"
+    ? []
+    : await sql(
+        `select b.id, b.name, m.user_id, m.role, u.name as user_name, u.email
+           from bands b
+           join band_members m on m.band_id = b.id
+           join users u on u.id = m.user_id
+          order by b.name asc, m.role asc, u.name asc`,
+      );
   return Response.json({ workflows, bands });
 }
 

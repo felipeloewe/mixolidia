@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
+import { siteKind } from "@/lib/hosts";
 
 type Group = { id: string; name: string; role: string };
 type Invite = { id: string; kind: string; group_name: string };
@@ -13,6 +14,11 @@ export default function GroupsPage() {
   const [workflowName, setWorkflowName] = useState("");
   const [bandName, setBandName] = useState("");
   const [error, setError] = useState("");
+  const [setlistApp, setSetlistApp] = useState(false);
+
+  useEffect(() => {
+    setSetlistApp(siteKind(window.location.host) === "setlist");
+  }, []);
 
   async function load() {
     const response = await fetch("/api/groups");
@@ -60,7 +66,11 @@ export default function GroupsPage() {
 
   return (
     <div className="stack">
-      <div className="notice">Un usuario puede estar solo, en un workflow familiar, en una o más bandas, o en ambos. Quien crea el grupo queda como admin.</div>
+      <div className="notice">
+        {setlistApp
+          ? "Un usuario puede estar solo o en un workflow familiar. Quien crea el workflow queda como admin."
+          : "Un usuario puede estar solo, en un workflow familiar, en una o más bandas, o en ambos. Quien crea el grupo queda como admin."}
+      </div>
       {error ? <p className="muted">{error}</p> : null}
       {invites.length > 0 ? (
         <section className="card stack">
@@ -93,24 +103,28 @@ export default function GroupsPage() {
           </article>
         ))}
       </div>
-      <form className="card form" onSubmit={(event: FormEvent) => { event.preventDefault(); void create("band", bandName); }}>
-        <h2>Banda</h2>
-        <label>
-          Nombre
-          <input value={bandName} onChange={(event) => setBandName(event.target.value)} />
-        </label>
-        <button className="btn" type="submit">Crear banda</button>
-      </form>
-      <div className="list">
-        {bands.map((group) => (
-          <article className="item" key={group.id}>
-            <div>
-              <strong><Link href={`/grupos/band/${group.id}`}>{group.name}</Link></strong>
-              <div className="muted">{group.role === "admin" ? "Admin" : "Integrante"}</div>
-            </div>
-          </article>
-        ))}
-      </div>
+      {setlistApp ? null : (
+        <>
+          <form className="card form" onSubmit={(event: FormEvent) => { event.preventDefault(); void create("band", bandName); }}>
+            <h2>Banda</h2>
+            <label>
+              Nombre
+              <input value={bandName} onChange={(event) => setBandName(event.target.value)} />
+            </label>
+            <button className="btn" type="submit">Crear banda</button>
+          </form>
+          <div className="list">
+            {bands.map((group) => (
+              <article className="item" key={group.id}>
+                <div>
+                  <strong><Link href={`/grupos/band/${group.id}`}>{group.name}</Link></strong>
+                  <div className="muted">{group.role === "admin" ? "Admin" : "Integrante"}</div>
+                </div>
+              </article>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 }

@@ -10,7 +10,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const auth = await guard(request);
   if (auth instanceof Response) return auth;
   const { id } = await context.params;
-  if (!(await workVisible(id, auth.space))) return Response.json({ error: "No está esa canción." }, { status: 404 });
+  if (!(await workVisible(id, auth.space, auth.app))) return Response.json({ error: "No está esa canción." }, { status: 404 });
 
   const form = await request.formData().catch(() => null);
   if (!form) return Response.json({ error: "No llegó el archivo." }, { status: 400 });

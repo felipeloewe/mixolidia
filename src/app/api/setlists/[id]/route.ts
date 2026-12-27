@@ -35,7 +35,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
   const auth = await guard(request);
   if (auth instanceof Response) return auth;
   const { id } = await context.params;
-  if (!(await collectionVisible("setlists", id, auth.space))) {
+  if (!(await collectionVisible("setlists", id, auth.space, auth.app))) {
     return Response.json({ error: "No está ese setlist." }, { status: 404 });
   }
   const setlist = await load(id);
@@ -47,7 +47,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const auth = await guard(request);
   if (auth instanceof Response) return auth;
   const { id } = await context.params;
-  if (!(await collectionVisible("setlists", id, auth.space))) {
+  if (!(await collectionVisible("setlists", id, auth.space, auth.app))) {
     return Response.json({ error: "No está ese setlist." }, { status: 404 });
   }
   const setlist = await load(id);
@@ -94,7 +94,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   }
 
   const versionId = body?.versionId ?? "";
-  if (!(await versionVisible(versionId, space))) return Response.json({ error: "Elige una versión." }, { status: 400 });
+  if (!(await versionVisible(versionId, space, auth.app))) return Response.json({ error: "Elige una versión." }, { status: 400 });
   const max = await sql<{ n: number | null }>(
     "select max(position) as n from setlist_items where setlist_id = $1",
     [id],

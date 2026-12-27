@@ -4,6 +4,7 @@ import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { usePlayer } from "@/components/player";
+import { siteKind } from "@/lib/hosts";
 
 type Version = {
   id: string;
@@ -20,6 +21,7 @@ type Work = {
   artist_id: string | null;
   style_id: string | null;
   style_name: string | null;
+  song_kind: string;
   notes: string;
   spotify_url: string;
   youtube_url: string;
@@ -47,6 +49,9 @@ export default function WorkPage() {
   const [spotifyUrl, setSpotifyUrl] = useState("");
   const [youtubeUrl, setYoutubeUrl] = useState("");
   const [linkError, setLinkError] = useState("");
+  const [setlistApp, setSetlistApp] = useState(false);
+  const [songKind, setSongKind] = useState("cover");
+  const [artistName, setArtistName] = useState("");
 
   async function load() {
     const response = await fetch(`/api/works/${params.id}`);
@@ -60,7 +65,9 @@ export default function WorkPage() {
     setArtistId(data.work.artist_id ?? "");
     setSpotifyUrl(data.work.spotify_url ?? "");
     setYoutubeUrl(data.work.youtube_url ?? "");
-    await loadArtists(data.work.style_id ?? "");
+    setSongKind(data.work.song_kind === "original" ? "original" : "cover");
+    setArtistName(data.work.artist ?? "");
+    if (siteKind(window.location.host) !== "setlist") await loadArtists(data.work.style_id ?? "");
   }
 
   async function loadArtists(nextStyle: string) {
@@ -75,6 +82,7 @@ export default function WorkPage() {
   }
 
   useEffect(() => {
+    setSetlistApp(siteKind(window.location.host) === "setlist");
     void load();
   }, [params.id]);
 
@@ -85,7 +93,11 @@ export default function WorkPage() {
     const response = await fetch(`/api/works/${work.id}`, {
       method: "PATCH",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ title: work.title, artistId, styleId, notes: work.notes }),
+      body: JSON.stringify(
+        setlistApp
+          ? { title: work.title, artist: artistName, songKind, notes: work.notes }
+          : { title: work.title, artistId, styleId, notes: work.notes },
+      ),
     });
     const data = (await response.json()) as { error?: string };
     if (!response.ok) {
@@ -151,13 +163,30 @@ export default function WorkPage() {
         </h1>
         <p className="muted">
           {work.artist || "Sin artista"}
+          {work.song_kind === "cover" ? " · Cover" : work.song_kind === "original" ? " · Tema propio" : ""}
           {work.style_name ? ` · ${work.style_name}` : ""}
         </p>
         {work.notes ? <p>{work.notes}</p> : null}
       </div>
 
       <form className="card form" onSubmit={saveCatalog}>
-        <h2>Artista y estilo</h2>
+        <h2>{setlistApp ? "Tipo y artista" : "Artista y estilo"}</h2>
+        {setlistApp ? (
+          <>
+            <label>
+              Tipo
+              <select value={songKind} onChange={(event) => setSongKind(event.target.value)}>
+                <option value="cover">Cover</option>
+                <option value="original">Tema propio</option>
+              </select>
+            </label>
+            <label>
+              {songKind === "cover" ? "Artista original" : "Artista"}
+              <input value={artistName} onChange={(event) => setArtistName(event.target.value)} />
+            </label>
+          </>
+        ) : (
+          <>
         <label>
           Estilo de música
           <select
@@ -184,8 +213,10 @@ export default function WorkPage() {
             ))}
           </select>
         </label>
+          </>
+        )}
         {catalogError ? <p className="muted">{catalogError}</p> : null}
-        <button className="btn" type="submit">Guardar artista y estilo</button>
+        <button className="btn" type="submit">{setlistApp ? "Guardar tipo y artista" : "Guardar artista y estilo"}</button>
       </form>
 
       <form className="card form" onSubmit={saveLinks}>

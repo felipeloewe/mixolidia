@@ -60,7 +60,7 @@ export async function seedCatalog(): Promise<void> {
 
 export async function linkWorksToCatalog(): Promise<void> {
   const works = await sql<{ id: string; artist: string; artist_id: string | null }>(
-    "select id, artist, artist_id from works where artist_id is null",
+    "select id, artist, artist_id from works where artist_id is null and app = 'playlist'",
   );
   for (const work of works) {
     const name = work.artist.trim();
@@ -143,5 +143,63 @@ export async function seedIfEmpty(): Promise<void> {
   );
   await sql(
     `${insertIgnore("setlist_items")} (id, setlist_id, version_id, position, stage_note) values ('sli_3', 'sl_sala', 'ver_tren_vivo', 2, 'Cierre. Dejar el último acorde.')${conflictNothing()}`,
+  );
+}
+
+export async function seedSetlistIfEmpty(): Promise<void> {
+  const rows = await sql<{ n: number }>("select count(*) as n from works where app = 'setlist'");
+  if ((rows[0]?.n ?? 0) > 0) return;
+
+  const works = [
+    {
+      id: "work_set_cover",
+      title: "La balsa",
+      artist: "Los Gatos",
+      songKind: "cover",
+      notes: "Cover de ejemplo para armar el set.",
+      version: { id: "ver_set_cover", name: "Ensayo", freq: 196, file: "la-balsa-ensayo.wav" },
+    },
+    {
+      id: "work_set_own",
+      title: "Camino propio",
+      artist: "Mixolidia",
+      songKind: "original",
+      notes: "Tema propio de ejemplo.",
+      version: { id: "ver_set_own", name: "Demo", freq: 262, file: "camino-propio-demo.wav" },
+    },
+  ];
+
+  for (const work of works) {
+    await sql(
+      `${insertIgnore("works")} (id, title, artist, notes, is_sample, app, song_kind) values ($1, $2, $3, $4, true, 'setlist', $5)${conflictNothing()}`,
+      [work.id, work.title, work.artist, work.notes, work.songKind],
+    );
+    const audio = wav(work.version.freq);
+    await sql(
+      `${insertIgnore("versions")}
+        (id, work_id, name, file_name, mime_type, duration_seconds, byte_size, audio, is_sample)
+       values ($1, $2, $3, $4, 'audio/wav', 3, $5, $6, true)${conflictNothing()}`,
+      [work.version.id, work.id, work.version.name, work.version.file, audio.length, audio],
+    );
+  }
+
+  await sql(
+    `${insertIgnore("playlists")} (id, name, is_sample, app) values ('pl_set_covers', 'Covers del ensayo', true, 'setlist')${conflictNothing()}`,
+  );
+  await sql(
+    `${insertIgnore("playlist_items")} (id, playlist_id, version_id, position) values ('pli_set_1', 'pl_set_covers', 'ver_set_cover', 0)${conflictNothing()}`,
+  );
+  await sql(
+    `${insertIgnore("playlist_items")} (id, playlist_id, version_id, position) values ('pli_set_2', 'pl_set_covers', 'ver_set_own', 1)${conflictNothing()}`,
+  );
+  await sql(
+    `${insertIgnore("setlists")} (id, name, venue, show_date, notes, is_sample, app)
+     values ('sl_set_sala', 'Show de covers', 'Sala de ensayo', '2026-12-28', 'Abrir con el cover y cerrar con el tema propio.', true, 'setlist')${conflictNothing()}`,
+  );
+  await sql(
+    `${insertIgnore("setlist_items")} (id, setlist_id, version_id, position, stage_note) values ('sli_set_1', 'sl_set_sala', 'ver_set_cover', 0, 'Entrar suave.')${conflictNothing()}`,
+  );
+  await sql(
+    `${insertIgnore("setlist_items")} (id, setlist_id, version_id, position, stage_note) values ('sli_set_2', 'sl_set_sala', 'ver_set_own', 1, 'Cierre con el tema propio.')${conflictNothing()}`,
   );
 }

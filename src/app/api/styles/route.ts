@@ -8,6 +8,7 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   const auth = await guard(request);
   if (auth instanceof Response) return auth;
+  if (auth.app === "setlist") return Response.json({ error: "Setlist no usa estilos." }, { status: 404 });
   const styles = await listStyles();
   return Response.json({ styles });
 }
@@ -15,6 +16,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const auth = await guard(request);
   if (auth instanceof Response) return auth;
+  if (auth.app === "setlist") return Response.json({ error: "Setlist no usa estilos." }, { status: 404 });
   const body = (await request.json().catch(() => null)) as { name?: string } | null;
   const name = body?.name?.trim() ?? "";
   if (name.length < 1 || name.length > 80) {
