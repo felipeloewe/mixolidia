@@ -12,6 +12,13 @@ export function isDjTransition(value: string): value is DjTransition {
   return DJ_TRANSITIONS.some((item) => item.id === value);
 }
 
+export type DjMix = {
+  volume: number;
+  bass: number;
+  mid: number;
+  treble: number;
+};
+
 export type DjTrack = {
   versionId: string;
   title: string;
@@ -20,11 +27,31 @@ export type DjTrack = {
   cueStart: number;
   cueEnd: number | null;
   effect: DjEffect;
+  mix?: DjMix;
 };
+
+export const DEFAULT_MIX: DjMix = { volume: 1, bass: 0, mid: 0, treble: 0 };
+
+export function clampMix(mix?: Partial<DjMix> | null): DjMix {
+  const volume = Number(mix?.volume ?? 1);
+  const bass = Number(mix?.bass ?? 0);
+  const mid = Number(mix?.mid ?? 0);
+  const treble = Number(mix?.treble ?? 0);
+  return {
+    volume: Number.isFinite(volume) ? Math.min(1.5, Math.max(0, volume)) : 1,
+    bass: Number.isFinite(bass) ? Math.min(12, Math.max(-12, bass)) : 0,
+    mid: Number.isFinite(mid) ? Math.min(12, Math.max(-12, mid)) : 0,
+    treble: Number.isFinite(treble) ? Math.min(12, Math.max(-12, treble)) : 0,
+  };
+}
 
 type Voice = {
   source: AudioBufferSourceNode;
   gain: GainNode;
+  volume: GainNode;
+  bass: BiquadFilterNode;
+  mid: BiquadFilterNode;
+  treble: BiquadFilterNode;
   tap: AudioNode;
   startedAt: number;
   cueStart: number;
@@ -105,6 +132,15 @@ export class DjPlayback {
     this.emit();
   }
 
+  setMix(index: number, mix: DjMix) {
+    const track = this.tracks[index];
+    if (!track) return;
+    track.mix = clampMix(mix);
+    const voice = this.voices.find((item) => item.index === index);
+    if (voice) this.applyMix(voice, track.mix);
+    this.emit();
+  }
+
   async next() {
     if (this.index + 1 >= this.tracks.length) return;
     await this.jump(this.index + 1);
@@ -164,9 +200,27 @@ export class DjPlayback {
     const endAt = Math.max(cueStart + 0.05, cueEnd);
     const source = ctx.createBufferSource();
     source.buffer = buffer;
+    const bass = ctx.createBiquadFilter();
+    bass.type = "lowshelf";
+    bass.frequency.value = 140;
+    const mid = ctx.createBiquadFilter();
+    mid.type = "peaking";
+    mid.frequency.value = 1000;
+    mid.Q.value = 0.9;
+    const treble = ctx.createBiquadFilter();
+    treble.type = "highshelf";
+    treble.frequency.value = 4200;
+    const volume = ctx.createGain();
     const gain = ctx.createGain();
-    const tap = this.connectEffect(source, gain, track.effect);
+    source.connect(bass);
+    bass.connect(mid);
+    mid.connect(treble);
+    const tap = this.connectEffect(treble, volume, track.effect);
+    volume.connect(gain);
+    gain.connect(ctx.destination);
     const now = ctx.currentTime;
+    const voice: Voice = { source, gain, volume, bass, mid, treble, tap, startedAt: now, cueStart, endAt, index };
+    this.applyMix(voice, clampMix(track.mix));
     if (fadeIn > 0) {
       gain.gain.setValueAtTime(0, now);
       gain.gain.linearRampToValueAtTime(1, now + fadeIn);
@@ -175,14 +229,20 @@ export class DjPlayback {
     }
     source.start(now, cueStart);
     source.stop(now + (endAt - cueStart) + 0.02);
-    const voice: Voice = { source, gain, tap, startedAt: now, cueStart, endAt, index };
     this.voices.push(voice);
     source.onended = () => {
       this.voices = this.voices.filter((item) => item !== voice);
     };
   }
 
-  private connectEffect(source: AudioBufferSourceNode, gain: GainNode, effect: DjEffect) {
+  private applyMix(voice: Voice, mix: DjMix) {
+    voice.volume.gain.setValueAtTime(mix.volume, this.context().currentTime);
+    voice.bass.gain.setValueAtTime(mix.bass, this.context().currentTime);
+    voice.mid.gain.setValueAtTime(mix.mid, this.context().currentTime);
+    voice.treble.gain.setValueAtTime(mix.treble, this.context().currentTime);
+  }
+
+  private connectEffect(source: AudioNode, gain: GainNode, effect: DjEffect) {
     const ctx = this.context();
     let tap: AudioNode = source;
     if (effect === "echo") {
@@ -218,7 +278,6 @@ export class DjPlayback {
     } else {
       source.connect(gain);
     }
-    gain.connect(ctx.destination);
     return tap;
   }
 
@@ -317,6 +376,10 @@ export class DjPlayback {
         // The source may already have ended.
       }
       voice.source.disconnect();
+      voice.bass.disconnect();
+      voice.mid.disconnect();
+      voice.treble.disconnect();
+      voice.volume.disconnect();
       voice.gain.disconnect();
     }
     this.voices = [];

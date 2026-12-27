@@ -11,6 +11,10 @@ type Item = {
   version_name: string;
   work_title: string;
   work_artist: string;
+  mix_volume: number;
+  mix_bass: number;
+  mix_mid: number;
+  mix_treble: number;
 };
 
 type Version = {
@@ -90,6 +94,12 @@ export default function PlaylistPage() {
                 title: item.work_title,
                 versionName: item.version_name,
                 artist: item.work_artist,
+                mix: {
+                  volume: Number(item.mix_volume ?? 1),
+                  bass: Number(item.mix_bass ?? 0),
+                  mid: Number(item.mix_mid ?? 0),
+                  treble: Number(item.mix_treble ?? 0),
+                },
               })),
             )
           }

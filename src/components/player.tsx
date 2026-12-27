@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { DJ_TRANSITIONS, DjPlayback, type DjTrack, type DjTransition } from "@/lib/dj-playback";
+import { clampMix, DJ_TRANSITIONS, DjPlayback, type DjMix, type DjTrack, type DjTransition } from "@/lib/dj-playback";
 import { spotifyEmbedUrl, youtubeEmbedUrl } from "@/lib/links";
 
 export type Track = {
@@ -11,6 +11,7 @@ export type Track = {
   artist: string;
   spotifyUrl?: string;
   youtubeUrl?: string;
+  mix?: DjMix;
 };
 
 type PlayerApi = {
@@ -19,6 +20,7 @@ type PlayerApi = {
   playing: boolean;
   playQueue: (tracks: Track[], start?: number) => void;
   playDj: (tracks: DjTrack[], crossfade: number, transition: DjTransition) => void;
+  setDjMix: (index: number, mix: DjMix) => void;
   toggle: () => void;
   next: () => void;
   prev: () => void;
@@ -40,6 +42,13 @@ function embedFor(track: Track, source: "spotify" | "youtube") {
 
 export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const mixRef = useRef<{
+    ctx: AudioContext;
+    bass: BiquadFilterNode;
+    mid: BiquadFilterNode;
+    treble: BiquadFilterNode;
+    volume: GainNode;
+  } | null>(null);
   const djRef = useRef<DjPlayback | null>(null);
   const queueRef = useRef<Track[]>([]);
   const indexRef = useRef(0);
@@ -78,9 +87,43 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     audio.src = `/api/versions/${track.versionId}/audio`;
+    applyTrackMix(track);
     if (autoplay) {
       void audio.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
     }
+  }
+
+  function applyTrackMix(track: Track) {
+    const audio = audioRef.current;
+    if (!audio || !track.versionId) return;
+    if (!mixRef.current) {
+      const ctx = new AudioContext();
+      const source = ctx.createMediaElementSource(audio);
+      const bass = ctx.createBiquadFilter();
+      bass.type = "lowshelf";
+      bass.frequency.value = 140;
+      const mid = ctx.createBiquadFilter();
+      mid.type = "peaking";
+      mid.frequency.value = 1000;
+      mid.Q.value = 0.9;
+      const treble = ctx.createBiquadFilter();
+      treble.type = "highshelf";
+      treble.frequency.value = 4200;
+      const volume = ctx.createGain();
+      source.connect(bass);
+      bass.connect(mid);
+      mid.connect(treble);
+      treble.connect(volume);
+      volume.connect(ctx.destination);
+      mixRef.current = { ctx, bass, mid, treble, volume };
+    }
+    const graph = mixRef.current;
+    const mix = clampMix(track.mix);
+    void graph.ctx.resume();
+    graph.volume.gain.setValueAtTime(mix.volume, graph.ctx.currentTime);
+    graph.bass.gain.setValueAtTime(mix.bass, graph.ctx.currentTime);
+    graph.mid.gain.setValueAtTime(mix.mid, graph.ctx.currentTime);
+    graph.treble.gain.setValueAtTime(mix.treble, graph.ctx.currentTime);
   }
 
   function syncDj() {
@@ -168,6 +211,9 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         djModeRef.current = true;
         setDjTransition(transition);
         void djRef.current?.play(tracks, crossfade, transition).then(() => syncDj()).catch(() => setPlaying(false));
+      },
+      setDjMix(index, mix) {
+        djRef.current?.setMix(index, mix);
       },
       toggle() {
         if (djModeRef.current) {

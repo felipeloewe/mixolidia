@@ -25,6 +25,10 @@ type ItemRow = {
   cue_start_seconds: number;
   cue_end_seconds: number | null;
   effect: string;
+  mix_volume: number;
+  mix_bass: number;
+  mix_mid: number;
+  mix_treble: number;
 };
 
 async function load(id: string) {
@@ -37,7 +41,8 @@ async function load(id: string) {
   const items = await sql<ItemRow>(
     `select i.id, i.position, i.version_id, v.name as version_name, v.duration_seconds, w.id as work_id,
             w.title as work_title, coalesce(a.name, w.artist) as work_artist,
-            i.cue_start_seconds, i.cue_end_seconds, i.effect
+            i.cue_start_seconds, i.cue_end_seconds, i.effect,
+            i.mix_volume, i.mix_bass, i.mix_mid, i.mix_treble
        from playlist_items i
        join versions v on v.id = i.version_id
        join works w on w.id = v.work_id
@@ -92,7 +97,16 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
         action?: string;
         crossfade?: number;
         transition?: string;
-        cues?: { id: string; cueStart?: number; cueEnd?: number | null; effect?: string }[];
+        cues?: {
+          id: string;
+          cueStart?: number;
+          cueEnd?: number | null;
+          effect?: string;
+          volume?: number;
+          bass?: number;
+          mid?: number;
+          treble?: number;
+        }[];
       }
     | null;
 
@@ -131,9 +145,22 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
         return Response.json({ error: "El corte tiene que ser posterior al inicio." }, { status: 400 });
       }
       if (!isDjEffect(effect)) return Response.json({ error: "Ese efecto no está disponible." }, { status: 400 });
+      const volume = Number(cue.volume ?? 1);
+      const bass = Number(cue.bass ?? 0);
+      const mid = Number(cue.mid ?? 0);
+      const treble = Number(cue.treble ?? 0);
+      if (!Number.isFinite(volume) || volume < 0 || volume > 1.5) {
+        return Response.json({ error: "El volumen tiene que estar entre 0 y 150%." }, { status: 400 });
+      }
+      if (![bass, mid, treble].every((value) => Number.isFinite(value) && value >= -12 && value <= 12)) {
+        return Response.json({ error: "Graves, medios y agudos van de -12 a 12." }, { status: 400 });
+      }
       await sql(
-        "update playlist_items set cue_start_seconds = $2, cue_end_seconds = $3, effect = $4 where id = $1 and playlist_id = $5",
-        [cue.id, start, end, effect, id],
+        `update playlist_items
+            set cue_start_seconds = $2, cue_end_seconds = $3, effect = $4,
+                mix_volume = $5, mix_bass = $6, mix_mid = $7, mix_treble = $8
+          where id = $1 and playlist_id = $9`,
+        [cue.id, start, end, effect, volume, bass, mid, treble, id],
       );
     }
     await sql("update playlists set dj_crossfade_seconds = $2, dj_transition = $3 where id = $1", [

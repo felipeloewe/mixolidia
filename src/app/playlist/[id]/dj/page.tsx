@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { usePlayer } from "@/components/player";
-import { DJ_TRANSITIONS, type DjEffect, type DjTransition } from "@/lib/dj-playback";
+import { DJ_TRANSITIONS, type DjEffect, type DjMix, type DjTransition } from "@/lib/dj-playback";
 
 type Item = {
   id: string;
@@ -16,6 +16,10 @@ type Item = {
   cue_start_seconds: number;
   cue_end_seconds: number | null;
   effect: DjEffect;
+  mix_volume: number;
+  mix_bass: number;
+  mix_mid: number;
+  mix_treble: number;
 };
 
 type Draft = {
@@ -25,6 +29,10 @@ type Draft = {
   endSec: string;
   cut: boolean;
   effect: DjEffect;
+  volume: number;
+  bass: number;
+  mid: number;
+  treble: number;
 };
 
 const effects: { id: DjEffect; label: string }[] = [
@@ -85,6 +93,10 @@ export default function DjPlaylistPage() {
         endSec: end.sec,
         cut: item.cue_end_seconds != null,
         effect: item.effect || "none",
+        volume: Number(item.mix_volume ?? 1),
+        bass: Number(item.mix_bass ?? 0),
+        mid: Number(item.mix_mid ?? 0),
+        treble: Number(item.mix_treble ?? 0),
       };
     }
     setDrafts(next);
@@ -99,12 +111,34 @@ export default function DjPlaylistPage() {
     setSaved("");
   }
 
+  function updateMix(id: string, index: number, patch: Partial<DjMix>) {
+    const current = drafts[id];
+    if (!current) return;
+    const next = { ...current, ...patch };
+    update(id, patch);
+    player.setDjMix(index, {
+      volume: next.volume,
+      bass: next.bass,
+      mid: next.mid,
+      treble: next.treble,
+    });
+  }
+
   function cues() {
     return items.map((item) => {
       const draft = drafts[item.id];
       const cueStart = readSeconds(draft?.startMin ?? "0", draft?.startSec ?? "0") ?? 0;
       const cueEnd = draft?.cut ? readSeconds(draft.endMin, draft.endSec) : null;
-      return { id: item.id, cueStart, cueEnd, effect: draft?.effect ?? "none" };
+      return {
+        id: item.id,
+        cueStart,
+        cueEnd,
+        effect: draft?.effect ?? "none",
+        volume: draft?.volume ?? 1,
+        bass: draft?.bass ?? 0,
+        mid: draft?.mid ?? 0,
+        treble: draft?.treble ?? 0,
+      };
     });
   }
 
@@ -145,6 +179,12 @@ export default function DjPlaylistPage() {
           cueStart: readSeconds(draft?.startMin ?? "0", draft?.startSec ?? "0") ?? 0,
           cueEnd: draft?.cut ? readSeconds(draft.endMin, draft.endSec) : null,
           effect: draft?.effect ?? "none",
+          mix: {
+            volume: draft?.volume ?? 1,
+            bass: draft?.bass ?? 0,
+            mid: draft?.mid ?? 0,
+            treble: draft?.treble ?? 0,
+          },
         };
       }),
       transition === "cut" ? 0 : Number(crossfade) || 0,
@@ -262,6 +302,60 @@ export default function DjPlaylistPage() {
                   ))}
                 </select>
               </label>
+              <div className="mixer">
+                <label>
+                  Volumen <output>{Math.round(draft.volume * 100)}%</output>
+                  <input
+                    type="range"
+                    min={0}
+                    max={150}
+                    step={1}
+                    aria-label={`Volumen de ${item.work_title}`}
+                    value={Math.round(draft.volume * 100)}
+                    disabled={!ready}
+                    onChange={(event) => updateMix(item.id, index, { volume: Number(event.target.value) / 100 })}
+                  />
+                </label>
+                <label>
+                  Graves <output>{draft.bass > 0 ? `+${draft.bass}` : draft.bass} dB</output>
+                  <input
+                    type="range"
+                    min={-12}
+                    max={12}
+                    step={1}
+                    aria-label={`Graves de ${item.work_title}`}
+                    value={draft.bass}
+                    disabled={!ready}
+                    onChange={(event) => updateMix(item.id, index, { bass: Number(event.target.value) })}
+                  />
+                </label>
+                <label>
+                  Medios <output>{draft.mid > 0 ? `+${draft.mid}` : draft.mid} dB</output>
+                  <input
+                    type="range"
+                    min={-12}
+                    max={12}
+                    step={1}
+                    aria-label={`Medios de ${item.work_title}`}
+                    value={draft.mid}
+                    disabled={!ready}
+                    onChange={(event) => updateMix(item.id, index, { mid: Number(event.target.value) })}
+                  />
+                </label>
+                <label>
+                  Agudos <output>{draft.treble > 0 ? `+${draft.treble}` : draft.treble} dB</output>
+                  <input
+                    type="range"
+                    min={-12}
+                    max={12}
+                    step={1}
+                    aria-label={`Agudos de ${item.work_title}`}
+                    value={draft.treble}
+                    disabled={!ready}
+                    onChange={(event) => updateMix(item.id, index, { treble: Number(event.target.value) })}
+                  />
+                </label>
+              </div>
             </article>
           );
         })}
