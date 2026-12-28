@@ -5,8 +5,11 @@ export type MultiTrack = {
   name: string;
   volume: number;
   bass: number;
+  bassHigh: number;
   mid: number;
+  midHigh: number;
   treble: number;
+  trebleHigh: number;
   muted: boolean;
 };
 
@@ -14,14 +17,20 @@ type Voice = {
   id: string;
   buffer: AudioBuffer;
   bass: BiquadFilterNode;
+  bassHigh: BiquadFilterNode;
   mid: BiquadFilterNode;
+  midHigh: BiquadFilterNode;
   treble: BiquadFilterNode;
+  trebleHigh: BiquadFilterNode;
   gain: GainNode;
   source: AudioBufferSourceNode | null;
   volume: number;
   bassDb: number;
+  bassHighDb: number;
   midDb: number;
+  midHighDb: number;
   trebleDb: number;
+  trebleHighDb: number;
   muted: boolean;
 };
 
@@ -38,8 +47,19 @@ export function clampTrackEq(value: number): number {
 function applyVoiceMix(voice: Voice, ctx: AudioContext) {
   voice.gain.gain.setValueAtTime(voice.muted ? 0 : voice.volume, ctx.currentTime);
   voice.bass.gain.setValueAtTime(voice.bassDb, ctx.currentTime);
+  voice.bassHigh.gain.setValueAtTime(voice.bassHighDb, ctx.currentTime);
   voice.mid.gain.setValueAtTime(voice.midDb, ctx.currentTime);
+  voice.midHigh.gain.setValueAtTime(voice.midHighDb, ctx.currentTime);
   voice.treble.gain.setValueAtTime(voice.trebleDb, ctx.currentTime);
+  voice.trebleHigh.gain.setValueAtTime(voice.trebleHighDb, ctx.currentTime);
+}
+
+function peaking(ctx: AudioContext, frequency: number): BiquadFilterNode {
+  const filter = ctx.createBiquadFilter();
+  filter.type = "peaking";
+  filter.frequency.value = frequency;
+  filter.Q.value = 1.1;
+  return filter;
 }
 
 export class MultitrackPlayback {
@@ -80,31 +100,40 @@ export class MultitrackPlayback {
     this.voices = loaded.map(({ track, buffer }) => {
       const bass = ctx.createBiquadFilter();
       bass.type = "lowshelf";
-      bass.frequency.value = 140;
-      const mid = ctx.createBiquadFilter();
-      mid.type = "peaking";
-      mid.frequency.value = 1000;
-      mid.Q.value = 0.9;
-      const treble = ctx.createBiquadFilter();
-      treble.type = "highshelf";
-      treble.frequency.value = 4200;
+      bass.frequency.value = 80;
+      const bassHigh = peaking(ctx, 220);
+      const mid = peaking(ctx, 700);
+      const midHigh = peaking(ctx, 1800);
+      const treble = peaking(ctx, 4000);
+      const trebleHigh = ctx.createBiquadFilter();
+      trebleHigh.type = "highshelf";
+      trebleHigh.frequency.value = 9000;
       const gain = ctx.createGain();
-      bass.connect(mid);
-      mid.connect(treble);
-      treble.connect(gain);
+      bass.connect(bassHigh);
+      bassHigh.connect(mid);
+      mid.connect(midHigh);
+      midHigh.connect(treble);
+      treble.connect(trebleHigh);
+      trebleHigh.connect(gain);
       gain.connect(ctx.destination);
       const voice: Voice = {
         id: track.id,
         buffer,
         bass,
+        bassHigh,
         mid,
+        midHigh,
         treble,
+        trebleHigh,
         gain,
         source: null,
         volume: clampTrackVolume(track.volume),
         bassDb: clampTrackEq(track.bass),
+        bassHighDb: clampTrackEq(track.bassHigh),
         midDb: clampTrackEq(track.mid),
+        midHighDb: clampTrackEq(track.midHigh),
         trebleDb: clampTrackEq(track.treble),
+        trebleHighDb: clampTrackEq(track.trebleHigh),
         muted: track.muted,
       };
       applyVoiceMix(voice, ctx);
@@ -114,13 +143,16 @@ export class MultitrackPlayback {
     this.startSources();
   }
 
-  setMix(id: string, mix: Pick<MultiTrack, "volume" | "bass" | "mid" | "treble" | "muted">) {
+  setMix(id: string, mix: Pick<MultiTrack, "volume" | "bass" | "bassHigh" | "mid" | "midHigh" | "treble" | "trebleHigh" | "muted">) {
     const voice = this.voices.find((item) => item.id === id);
     if (!voice || !this.ctx) return;
     voice.volume = clampTrackVolume(mix.volume);
     voice.bassDb = clampTrackEq(mix.bass);
+    voice.bassHighDb = clampTrackEq(mix.bassHigh);
     voice.midDb = clampTrackEq(mix.mid);
+    voice.midHighDb = clampTrackEq(mix.midHigh);
     voice.trebleDb = clampTrackEq(mix.treble);
+    voice.trebleHighDb = clampTrackEq(mix.trebleHigh);
     voice.muted = mix.muted;
     applyVoiceMix(voice, this.ctx);
   }

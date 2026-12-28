@@ -172,8 +172,32 @@ label { display: grid; gap: 6px; color: var(--ink); font-size: 14px; font-weight
 .mixer label { gap: 4px; }
 .mixer input[type="range"] { width: 100%; accent-color: var(--blue); }
 .mixer output { font-weight: 700; }
-.track-mix { margin-top: 8px; }
-.track-mix input[type="range"] { width: 100%; accent-color: var(--blue); }
+.track-volume { margin-top: 8px; }
+.track-volume input[type="range"] { width: 100%; accent-color: var(--blue); }
+.track-faders {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(64px, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+  overflow-x: auto;
+}
+.track-faders label {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  font-size: 12px;
+  text-align: center;
+}
+.track-faders label span:first-child {
+  min-height: 2.4em;
+}
+.track-faders input[type="range"] {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  width: 28px;
+  height: 132px;
+  accent-color: var(--blue);
+}
 
 .account {
   display: grid;

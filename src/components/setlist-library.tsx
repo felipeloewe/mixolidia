@@ -237,7 +237,7 @@ export default function SetlistLibrary() {
                       type="button"
                       onClick={() => {
                         void fetch(`/api/works/${work.id}/tracks`).then(async (response) => {
-                          const data = (await response.json()) as { tracks?: { id: string; name: string; volume: number; bass: number; mid: number; treble: number; muted: boolean }[] };
+                          const data = (await response.json()) as { tracks?: { id: string; name: string; volume: number; bass: number; bassHigh: number; mid: number; midHigh: number; treble: number; trebleHigh: number; muted: boolean }[] };
                           if (!response.ok || !data.tracks?.length) return;
                           player.playMultitrack({ title: work.title, artist: work.artist, tracks: data.tracks });
                         });

@@ -38,11 +38,23 @@ type SongTrack = {
   byte_size: number;
   volume: number;
   bass: number;
+  bassHigh: number;
   mid: number;
+  midHigh: number;
   treble: number;
+  trebleHigh: number;
   muted: boolean;
   is_sample: boolean;
 };
+
+const eqBands: { key: "bass" | "bassHigh" | "mid" | "midHigh" | "treble" | "trebleHigh"; label: string }[] = [
+  { key: "bass", label: "Graves 80 Hz" },
+  { key: "bassHigh", label: "Graves 220 Hz" },
+  { key: "mid", label: "Medios 700 Hz" },
+  { key: "midHigh", label: "Medios 1.8 kHz" },
+  { key: "treble", label: "Agudos 4 kHz" },
+  { key: "trebleHigh", label: "Agudos 9 kHz" },
+];
 
 export default function WorkPage() {
   const params = useParams<{ id: string }>();
@@ -177,14 +189,23 @@ export default function WorkPage() {
     await loadTracks();
   }
 
-  async function saveTrack(track: SongTrack, patch: Partial<Pick<SongTrack, "volume" | "bass" | "mid" | "treble" | "muted">>) {
+  async function saveTrack(track: SongTrack, patch: Partial<Pick<SongTrack, "volume" | "bass" | "bassHigh" | "mid" | "midHigh" | "treble" | "trebleHigh" | "muted">>) {
     const next = { ...track, ...patch };
     setTracks((current) => current.map((item) => (item.id === track.id ? next : item)));
     player.setTrackMix(track.id, next);
     const response = await fetch(`/api/tracks/${track.id}`, {
       method: "PATCH",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ volume: next.volume, bass: next.bass, mid: next.mid, treble: next.treble, muted: next.muted }),
+      body: JSON.stringify({
+        volume: next.volume,
+        bass: next.bass,
+        bassHigh: next.bassHigh,
+        mid: next.mid,
+        midHigh: next.midHigh,
+        treble: next.treble,
+        trebleHigh: next.trebleHigh,
+        muted: next.muted,
+      }),
     });
     if (!response.ok) await loadTracks();
   }
@@ -210,8 +231,11 @@ export default function WorkPage() {
         name: track.name,
         volume: track.volume,
         bass: track.bass,
+        bassHigh: track.bassHigh,
         mid: track.mid,
+        midHigh: track.midHigh,
         treble: track.treble,
+        trebleHigh: track.trebleHigh,
         muted: track.muted,
       })),
     });
@@ -350,7 +374,7 @@ export default function WorkPage() {
       {setlistApp ? (
         <section className="card stack">
           <h2>Multitrack</h2>
-          <p className="muted">Hasta 10 pistas de la misma canción. Se reproducen juntas y cada una tiene su volumen, graves, medios y agudos.</p>
+          <p className="muted">Hasta 10 pistas de la misma canción. El volumen queda horizontal. Graves, medios y agudos van en columnas, con dos frecuencias cada uno.</p>
           <form className="form" onSubmit={uploadTrack}>
             <label>
               Nombre de la pista
@@ -382,55 +406,34 @@ export default function WorkPage() {
                     {track.file_name} · {(track.byte_size / 1024).toFixed(0)} KB
                     {track.is_sample ? " · ejemplo" : ""}
                   </div>
-                  <div className="mixer">
-                    <label>
-                      Volumen {Math.round(track.volume * 100)}%
-                      <input
-                        type="range"
-                        min={0}
-                        max={150}
-                        step={1}
-                        value={Math.round(track.volume * 100)}
-                        aria-label={`Volumen de ${track.name}`}
-                        onChange={(event) => void saveTrack(track, { volume: Number(event.target.value) / 100 })}
-                      />
-                    </label>
-                    <label>
-                      Graves {track.bass > 0 ? `+${track.bass}` : track.bass} dB
-                      <input
-                        type="range"
-                        min={-12}
-                        max={12}
-                        step={1}
-                        value={track.bass}
-                        aria-label={`Graves de ${track.name}`}
-                        onChange={(event) => void saveTrack(track, { bass: Number(event.target.value) })}
-                      />
-                    </label>
-                    <label>
-                      Medios {track.mid > 0 ? `+${track.mid}` : track.mid} dB
-                      <input
-                        type="range"
-                        min={-12}
-                        max={12}
-                        step={1}
-                        value={track.mid}
-                        aria-label={`Medios de ${track.name}`}
-                        onChange={(event) => void saveTrack(track, { mid: Number(event.target.value) })}
-                      />
-                    </label>
-                    <label>
-                      Agudos {track.treble > 0 ? `+${track.treble}` : track.treble} dB
-                      <input
-                        type="range"
-                        min={-12}
-                        max={12}
-                        step={1}
-                        value={track.treble}
-                        aria-label={`Agudos de ${track.name}`}
-                        onChange={(event) => void saveTrack(track, { treble: Number(event.target.value) })}
-                      />
-                    </label>
+                  <label className="track-volume">
+                    Volumen {Math.round(track.volume * 100)}%
+                    <input
+                      type="range"
+                      min={0}
+                      max={150}
+                      step={1}
+                      value={Math.round(track.volume * 100)}
+                      aria-label={`Volumen de ${track.name}`}
+                      onChange={(event) => void saveTrack(track, { volume: Number(event.target.value) / 100 })}
+                    />
+                  </label>
+                  <div className="track-faders">
+                    {eqBands.map((band) => (
+                      <label key={band.key}>
+                        <span>{band.label}</span>
+                        <input
+                          type="range"
+                          min={-12}
+                          max={12}
+                          step={1}
+                          value={track[band.key]}
+                          aria-label={`${band.label} de ${track.name}`}
+                          onChange={(event) => void saveTrack(track, { [band.key]: Number(event.target.value) })}
+                        />
+                        <span>{track[band.key] > 0 ? `+${track[band.key]}` : track[band.key]} dB</span>
+                      </label>
+                    ))}
                   </div>
                 </div>
                 <div className="actions">

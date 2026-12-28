@@ -21,12 +21,15 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     position: number;
     volume: number;
     bass: number;
+    bass_high: number;
     mid: number;
+    mid_high: number;
     treble: number;
+    treble_high: number;
     muted: boolean | number;
     is_sample: boolean | number;
   }>(
-    `select id, name, file_name, byte_size, position, volume, bass, mid, treble, muted, is_sample
+    `select id, name, file_name, byte_size, position, volume, bass, bass_high, mid, mid_high, treble, treble_high, muted, is_sample
        from work_tracks
       where work_id = $1
       order by position asc, created_at asc`,
@@ -37,8 +40,11 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
       ...track,
       volume: clampTrackVolume(Number(track.volume)),
       bass: clampTrackEq(Number(track.bass)),
+      bassHigh: clampTrackEq(Number(track.bass_high)),
       mid: clampTrackEq(Number(track.mid)),
+      midHigh: clampTrackEq(Number(track.mid_high)),
       treble: clampTrackEq(Number(track.treble)),
+      trebleHigh: clampTrackEq(Number(track.treble_high)),
       muted: track.muted === true || track.muted === 1,
       is_sample: track.is_sample === true || track.is_sample === 1,
     })),
