@@ -173,6 +173,10 @@ label { display: grid; gap: 6px; color: var(--ink); font-size: 14px; font-weight
 .mixer input[type="range"] { width: 100%; accent-color: var(--blue); }
 .mixer output { font-weight: 700; }
 .stack h3 { margin: 0; font-size: 18px; }
+.studio-thread { display: grid; gap: 8px; }
+.studio-user, .studio-reply { margin: 0; padding: 10px 12px; border-radius: 14px; background: #fff; }
+.studio-reply { background: rgba(29, 140, 255, 0.08); }
+.studio-user strong, .studio-reply strong { display: block; margin-bottom: 4px; }
 .track-volume { margin-top: 8px; }
 .track-volume input[type="range"] { width: 100%; accent-color: var(--blue); }
 .track-faders {

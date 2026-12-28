@@ -4,6 +4,7 @@ import Link from "next/link";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { usePlayer } from "@/components/player";
+import { SongStudio } from "@/components/song-studio";
 import { siteKind } from "@/lib/hosts";
 
 type Version = {
@@ -88,6 +89,12 @@ export default function WorkPage() {
   const [stemStatus, setStemStatus] = useState("");
   const [stemKey, setStemKey] = useState(0);
   const [stemReady, setStemReady] = useState(true);
+  const [accompanyReady, setAccompanyReady] = useState(true);
+  const [accompanyInstrument, setAccompanyInstrument] = useState("drums");
+  const [accompanyTempo, setAccompanyTempo] = useState("120");
+  const [accompanyBusy, setAccompanyBusy] = useState(false);
+  const [accompanyStatus, setAccompanyStatus] = useState("");
+  const [accompanyError, setAccompanyError] = useState("");
   const [recordName, setRecordName] = useState("");
   const [recording, setRecording] = useState(false);
   const [recordSeconds, setRecordSeconds] = useState(0);
@@ -142,6 +149,111 @@ export default function WorkPage() {
         const next = (await again.json()) as { tracks: SongTrack[] };
         setTracks(next.tracks);
       }
+    }
+    const accompany = await fetch(`/api/works/${params.id}/accompany`);
+    if (!accompany.ok) return;
+    const accompanyData = (await accompany.json()) as { configured?: boolean; job?: { status: string; error: string } | null };
+    setAccompanyReady(accompanyData.configured !== false);
+    if (accompanyData.job?.status === "queued" || accompanyData.job?.status === "started" || accompanyData.job?.status === "importing") {
+      setAccompanyBusy(true);
+      setAccompanyStatus("Sumando el instrumento…");
+      void watchAccompany();
+    } else if (accompanyData.job?.status === "failed") {
+      setAccompanyError(accompanyData.job.error || "No se pudo sumar el instrumento.");
+    }
+  }
+
+  async function trackWav(trackId: string): Promise<Blob> {
+    const response = await fetch(`/api/tracks/${trackId}/audio`);
+    if (!response.ok) throw new Error("No se pudo leer la pista.");
+    const raw = await response.arrayBuffer();
+    const context = new AudioContext();
+    const decoded = await context.decodeAudioData(raw.slice(0));
+    const samples = decoded.getChannelData(0);
+    const bytes = new ArrayBuffer(44 + samples.length * 2);
+    const view = new DataView(bytes);
+    const write = (offset: number, text: string) => {
+      for (let i = 0; i < text.length; i += 1) view.setUint8(offset + i, text.charCodeAt(i));
+    };
+    write(0, "RIFF");
+    view.setUint32(4, 36 + samples.length * 2, true);
+    write(8, "WAVE");
+    write(12, "fmt ");
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, decoded.sampleRate, true);
+    view.setUint32(28, decoded.sampleRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    write(36, "data");
+    view.setUint32(40, samples.length * 2, true);
+    for (let i = 0; i < samples.length; i += 1) {
+      const sample = Math.max(-1, Math.min(1, samples[i] ?? 0));
+      view.setInt16(44 + i * 2, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
+    }
+    await context.close();
+    return new Blob([bytes], { type: "audio/wav" });
+  }
+
+  async function watchAccompany() {
+    for (let attempt = 0; attempt < 120; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+      const response = await fetch(`/api/works/${params.id}/accompany`);
+      const data = (await response.json()) as { error?: string; job?: { status: string; error: string; trackName?: string } | null };
+      if (!response.ok) {
+        setAccompanyBusy(false);
+        setAccompanyStatus("");
+        setAccompanyError(data.error ?? "No se pudo seguir el instrumento.");
+        return;
+      }
+      if (data.job?.status === "succeeded") {
+        setAccompanyBusy(false);
+        setAccompanyStatus(`${data.job.trackName || "El instrumento"} ya está en el multitrack.`);
+        await loadTracks();
+        return;
+      }
+      if (data.job?.status === "failed") {
+        setAccompanyBusy(false);
+        setAccompanyStatus("");
+        setAccompanyError(data.job.error || "No se pudo sumar el instrumento.");
+        return;
+      }
+      setAccompanyStatus(data.job?.status === "importing" ? "Guardando el instrumento…" : "Sumando el instrumento…");
+    }
+    setAccompanyBusy(false);
+    setAccompanyStatus("");
+    setAccompanyError("El instrumento está tardando más de lo esperado. Vuelve a abrir la canción en un rato.");
+  }
+
+  async function accompany(event: FormEvent) {
+    event.preventDefault();
+    setAccompanyBusy(true);
+    setAccompanyError("");
+    setAccompanyStatus("Preparando las pistas…");
+    try {
+      const body = new FormData();
+      body.set("instrument", accompanyInstrument);
+      body.set("tempo", accompanyTempo);
+      if (accompanyReady) {
+        for (const track of tracks) {
+          body.set(`wav_${track.id}`, await trackWav(track.id), `${track.name}.wav`);
+        }
+      }
+      const response = await fetch(`/api/works/${params.id}/accompany`, { method: "POST", body });
+      const data = (await response.json()) as { error?: string };
+      if (!response.ok) {
+        setAccompanyBusy(false);
+        setAccompanyStatus("");
+        setAccompanyError(data.error ?? "No se pudo empezar el instrumento.");
+        return;
+      }
+      setAccompanyStatus("Sumando el instrumento…");
+      await watchAccompany();
+    } catch {
+      setAccompanyBusy(false);
+      setAccompanyStatus("");
+      setAccompanyError("No se pudieron preparar las pistas para Aiode.");
     }
   }
 
@@ -484,6 +596,8 @@ export default function WorkPage() {
         {work.notes ? <p>{work.notes}</p> : null}
       </div>
 
+      {setlistApp ? <SongStudio workId={work.id} /> : null}
+
       <form className="card form" onSubmit={saveCatalog}>
         <h2>{setlistApp ? "Tipo y artista" : "Artista y estilo"}</h2>
         {setlistApp ? (
@@ -589,6 +703,28 @@ export default function WorkPage() {
             {stemError ? <p className="muted">{stemError}</p> : null}
             <button className="btn" type="submit" disabled={stemBusy || !stemReady || tracks.length >= 10}>
               {tracks.length >= 10 ? "Ya hay 10 pistas" : stemBusy ? "Separando…" : "Separar pistas"}
+            </button>
+          </form>
+          <form className="form" onSubmit={accompany}>
+            <h3>Sumar instrumento</h3>
+            <p className="muted">Aiode escucha las pistas que ya están y genera batería, bajo o teclas que tocan junto a ellas. La toma original queda en su pista.</p>
+            {!accompanyReady ? <p className="muted">Falta la clave de Aiode en el servidor.</p> : null}
+            <label>
+              Instrumento
+              <select value={accompanyInstrument} onChange={(event) => setAccompanyInstrument(event.target.value)}>
+                <option value="drums">Batería</option>
+                <option value="bass">Bajo</option>
+                <option value="keys">Teclas</option>
+              </select>
+            </label>
+            <label>
+              Tempo
+              <input value={accompanyTempo} onChange={(event) => setAccompanyTempo(event.target.value)} inputMode="numeric" />
+            </label>
+            {accompanyStatus ? <p className="muted">{accompanyStatus}</p> : null}
+            {accompanyError ? <p className="muted">{accompanyError}</p> : null}
+            <button className="btn" type="submit" disabled={accompanyBusy || !accompanyReady || tracks.length === 0 || tracks.length >= 10}>
+              {tracks.length >= 10 ? "Ya hay 10 pistas" : tracks.length === 0 ? "Primero deja una pista" : accompanyBusy ? "Sumando…" : "Sumar instrumento"}
             </button>
           </form>
           <form className="form" onSubmit={saveRecording}>
