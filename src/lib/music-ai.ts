@@ -36,16 +36,12 @@ export type SeparatedStem = {
 
 type Workflow = { slug?: string; name?: string; description?: string };
 
-export function musicAiKey(): string {
-  return process.env.MUSIC_AI_API_KEY?.trim() ?? "";
-}
-
 export function musicAiMock(): boolean {
   return process.env.MUSIC_AI_MOCK === "1" && process.env.NODE_ENV !== "production";
 }
 
-export function musicAiReady(): boolean {
-  return musicAiKey() !== "" || musicAiMock();
+export function musicAiReady(key: string): boolean {
+  return key.trim() !== "" || musicAiMock();
 }
 
 function headers(key: string): HeadersInit {
@@ -62,8 +58,7 @@ async function musicFetch(path: string, key: string, init?: RequestInit): Promis
   });
 }
 
-export async function uploadForSeparation(bytes: Buffer, mime: string, fileName: string): Promise<string> {
-  const key = musicAiKey();
+export async function uploadForSeparation(key: string, bytes: Buffer, mime: string, fileName: string): Promise<string> {
   const signed = await musicFetch("/upload", key);
   if (!signed.ok) throw new Error("Music AI no entregó el permiso para subir el archivo.");
   const data = (await signed.json()) as { uploadUrl?: string; downloadUrl?: string };
@@ -110,8 +105,7 @@ async function createJob(key: string, workflow: string, inputUrl: string, name: 
   throw new Error(last);
 }
 
-export async function startSeparation(inputUrl: string, name: string): Promise<string> {
-  const key = musicAiKey();
+export async function startSeparation(key: string, inputUrl: string, name: string): Promise<string> {
   const forced = process.env.MUSIC_AI_WORKFLOW?.trim() ?? "";
   if (forced) return createJob(key, forced, inputUrl, name);
 
@@ -141,12 +135,12 @@ export async function startSeparation(inputUrl: string, name: string): Promise<s
   throw new Error(last);
 }
 
-export async function readSeparation(jobId: string): Promise<{
+export async function readSeparation(key: string, jobId: string): Promise<{
   status: string;
   result: Record<string, string>;
   error: string;
 }> {
-  const response = await musicFetch(`/job/${encodeURIComponent(jobId)}`, musicAiKey());
+  const response = await musicFetch(`/job/${encodeURIComponent(jobId)}`, key);
   const data = (await response.json().catch(() => null)) as {
     status?: string;
     result?: Record<string, unknown> | null;

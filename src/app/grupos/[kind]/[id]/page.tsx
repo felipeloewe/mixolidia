@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
+import { ApiConnections } from "@/components/api-connections";
 
 type Member = { id: string; name: string; email: string; role: string };
 type Detail = {
@@ -52,6 +53,10 @@ export default function GroupDetailPage() {
       <h1 className="group-title">{detail.group.name}</h1>
       <p className="muted">{detail.kind === "workflow" ? "Workflow" : "Banda"} · {admin ? "Eres admin" : "Integrante"}</p>
       {error ? <p className="muted">{error}</p> : null}
+      <ApiConnections
+        endpoint={`/api/groups/${params.kind}/${params.id}/apis`}
+        title="Conexiones de este grupo"
+      />
       {admin ? (
         <form className="card form" onSubmit={(event: FormEvent) => { event.preventDefault(); void post({ email }); setEmail(""); }}>
           <h2>Invitar</h2>

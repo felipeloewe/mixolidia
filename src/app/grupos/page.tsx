@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { siteKind } from "@/lib/hosts";
+import { ApiConnections } from "@/components/api-connections";
 
 type Group = { id: string; name: string; role: string };
 type Invite = { id: string; kind: string; group_name: string };
@@ -72,6 +73,7 @@ export default function GroupsPage() {
           : "Un usuario puede estar solo, en un workflow familiar, en una o más bandas, o en ambos. Quien crea el grupo queda como admin."}
       </div>
       {error ? <p className="muted">{error}</p> : null}
+      <ApiConnections endpoint="/api/me/apis" title="Conexiones de tu espacio personal" />
       {invites.length > 0 ? (
         <section className="card stack">
           <h2>Invitaciones</h2>

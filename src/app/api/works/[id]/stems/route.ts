@@ -14,6 +14,7 @@ import {
   type SeparatedStem,
 } from "@/lib/music-ai";
 import { MAX_TRACKS } from "@/lib/multitrack";
+import { jobSpace, readSpaceKeys } from "@/lib/space-keys";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +24,8 @@ type StemJob = {
   status: string;
   error: string;
   source_name: string;
+  owner_kind: string;
+  owner_id: string;
 };
 
 function publicJob(job: StemJob | undefined) {
@@ -37,7 +40,7 @@ function publicJob(job: StemJob | undefined) {
 
 async function latestJob(workId: string): Promise<StemJob | undefined> {
   const rows = await sql<StemJob>(
-    "select id, remote_job_id, status, error, source_name from stem_jobs where work_id = $1 order by created_at desc limit 1",
+    "select id, remote_job_id, status, error, source_name, owner_kind, owner_id from stem_jobs where work_id = $1 order by created_at desc limit 1",
     [workId],
   );
   return rows[0];
@@ -62,7 +65,7 @@ async function saveStems(workId: string, stems: SeparatedStem[]): Promise<string
   return saved;
 }
 
-async function finishJob(workId: string, job: StemJob): Promise<StemJob> {
+async function finishJob(workId: string, job: StemJob, key: string): Promise<StemJob> {
   if (job.status === "succeeded" || job.status === "failed" || job.status === "importing") return job;
 
   let stems: SeparatedStem[] = [];
@@ -76,7 +79,12 @@ async function finishJob(workId: string, job: StemJob): Promise<StemJob> {
     if (!claimed || claimed.error !== claim) return claimed ?? job;
     stems = mockStems();
   } else {
-    const remote = await readSeparation(job.remote_job_id);
+    if (!key) {
+      const error = "Este espacio ya no tiene la conexión de Music AI.";
+      await sql("update stem_jobs set status = 'failed', error = $2, updated_at = CURRENT_TIMESTAMP where id = $1", [job.id, error]);
+      return { ...job, status: "failed", error };
+    }
+    const remote = await readSeparation(key, job.remote_job_id);
     if (remote.status === "QUEUED" || remote.status === "STARTED") {
       const status = remote.status === "STARTED" ? "started" : "queued";
       if (status !== job.status) {
@@ -116,17 +124,20 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
   const { id } = await context.params;
   if (!(await workVisible(id, auth.space, auth.app))) return Response.json({ error: "No está esa canción." }, { status: 404 });
 
+  const spaceKeys = await readSpaceKeys(auth.space);
   let job = await latestJob(id);
   if (job && (job.status === "queued" || job.status === "started")) {
     try {
-      job = await finishJob(id, job);
+      const owner = await jobSpace(job.owner_kind, job.owner_id, id, auth.space);
+      const jobKeys = await readSpaceKeys(owner);
+      job = await finishJob(id, job, jobKeys.musicAi);
     } catch (error) {
       const message = error instanceof Error ? error.message : "No se pudo terminar la separación.";
       await sql("update stem_jobs set status = 'failed', error = $2, updated_at = CURRENT_TIMESTAMP where id = $1", [job.id, message.slice(0, 240)]);
       job = { ...job, status: "failed", error: message };
     }
   }
-  return Response.json({ configured: musicAiReady(), job: publicJob(job) });
+  return Response.json({ configured: musicAiReady(spaceKeys.musicAi), job: publicJob(job) });
 }
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
@@ -135,8 +146,9 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   if (auth.app !== "setlist") return Response.json({ error: "La separación de pistas está en Setlist." }, { status: 404 });
   const { id } = await context.params;
   if (!(await workVisible(id, auth.space, auth.app))) return Response.json({ error: "No está esa canción." }, { status: 404 });
-  if (!musicAiReady()) {
-    return Response.json({ error: "Falta la clave de Music AI en el servidor." }, { status: 503 });
+  const spaceKeys = await readSpaceKeys(auth.space);
+  if (!musicAiReady(spaceKeys.musicAi)) {
+    return Response.json({ error: "Este espacio todavía no tiene la conexión de Music AI." }, { status: 503 });
   }
 
   const current = await latestJob(id);
@@ -164,11 +176,15 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   try {
     const remoteId = musicAiMock()
       ? `mock_${newId("job")}`
-      : await startSeparation(await uploadForSeparation(Buffer.from(await file.arrayBuffer()), mime, fileName), `Mixolidia ${fileName}`);
+      : await startSeparation(
+        spaceKeys.musicAi,
+        await uploadForSeparation(spaceKeys.musicAi, Buffer.from(await file.arrayBuffer()), mime, fileName),
+        `Mixolidia ${fileName}`,
+      );
     const jobId = newId("stm");
     await sql(
-      "insert into stem_jobs (id, work_id, remote_job_id, status, error, source_name) values ($1, $2, $3, 'queued', '', $4)",
-      [jobId, id, remoteId, fileName],
+      "insert into stem_jobs (id, work_id, remote_job_id, status, error, source_name, owner_kind, owner_id) values ($1, $2, $3, 'queued', '', $4, $5, $6)",
+      [jobId, id, remoteId, fileName, auth.space.kind, auth.space.id],
     );
     return Response.json({ job: { id: jobId, status: "queued", error: "", sourceName: fileName } }, { status: 201 });
   } catch (error) {

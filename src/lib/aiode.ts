@@ -22,16 +22,12 @@ const INSTRUMENT_WORDS: Record<AccompanyInstrument, string[]> = {
 
 type CatalogModel = { model_id?: string; name?: string; description?: string };
 
-export function aiodeKey(): string {
-  return process.env.AIODE_API_KEY?.trim() || process.env.AOP_API_KEY?.trim() || "";
-}
-
 export function aiodeMock(): boolean {
   return process.env.AIODE_MOCK === "1" && process.env.NODE_ENV !== "production";
 }
 
-export function aiodeReady(): boolean {
-  return aiodeKey() !== "" || aiodeMock();
+export function aiodeReady(key: string): boolean {
+  return key.trim() !== "" || aiodeMock();
 }
 
 export function isInstrument(value: string): value is AccompanyInstrument {
@@ -80,8 +76,7 @@ export async function toWav(bytes: Buffer, mime: string, fileName: string): Prom
   }
 }
 
-export async function uploadAudio(bytes: Buffer, fileName: string): Promise<{ url: string; durationMs: number }> {
-  const key = aiodeKey();
+export async function uploadAudio(key: string, bytes: Buffer, fileName: string): Promise<{ url: string; durationMs: number }> {
   const response = await aiodeFetch(`/v1/uploads?filename=${encodeURIComponent(fileName)}`, key, {
     method: "POST",
     headers: { "Content-Type": "audio/wav" },
@@ -93,15 +88,15 @@ export async function uploadAudio(bytes: Buffer, fileName: string): Promise<{ ur
   return { url: data.url, durationMs: Number(data.duration_ms ?? 0) };
 }
 
-async function listModels(): Promise<CatalogModel[]> {
-  const response = await aiodeFetch("/v1/catalog/providers/aiode/models", aiodeKey());
+async function listModels(key: string): Promise<CatalogModel[]> {
+  const response = await aiodeFetch("/v1/catalog/providers/aiode/models", key);
   if (!response.ok) throw new Error(await readError(response, "Aiode no entregó los instrumentos."));
   const data = (await response.json()) as { data?: CatalogModel[] };
   return Array.isArray(data.data) ? data.data : [];
 }
 
-export async function modelFor(instrument: AccompanyInstrument): Promise<string> {
-  const models = await listModels();
+export async function modelFor(key: string, instrument: AccompanyInstrument): Promise<string> {
+  const models = await listModels(key);
   const words = INSTRUMENT_WORDS[instrument];
   const match = models.find((model) => {
     const text = `${model.name ?? ""} ${model.description ?? ""}`.toLowerCase();
@@ -111,14 +106,14 @@ export async function modelFor(instrument: AccompanyInstrument): Promise<string>
   return match.model_id;
 }
 
-export async function startAccompaniment(input: {
+export async function startAccompaniment(key: string, input: {
   instrument: AccompanyInstrument;
   tempo: number;
   durationMs: number;
   context: { id: string; url: string }[];
   idempotencyKey: string;
 }): Promise<string> {
-  const modelId = await modelFor(input.instrument);
+  const modelId = await modelFor(key, input.instrument);
   const body = {
     provider: "aiode",
     format: "mp3",
@@ -154,7 +149,7 @@ export async function startAccompaniment(input: {
       },
     ],
   };
-  const response = await aiodeFetch("/v1/music/stem-generation/requests", aiodeKey(), {
+  const response = await aiodeFetch("/v1/music/stem-generation/requests", key, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -175,8 +170,8 @@ export type AiodeStatus = {
   mp3Url: string;
 };
 
-export async function readAccompaniment(requestId: string): Promise<AiodeStatus> {
-  const response = await aiodeFetch(`/v1/music/requests/${encodeURIComponent(requestId)}`, aiodeKey());
+export async function readAccompaniment(key: string, requestId: string): Promise<AiodeStatus> {
+  const response = await aiodeFetch(`/v1/music/requests/${encodeURIComponent(requestId)}`, key);
   if (!response.ok) throw new Error(await readError(response, "No se pudo leer el trabajo de Aiode."));
   const data = (await response.json()) as {
     status?: string;

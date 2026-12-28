@@ -15,6 +15,7 @@ import { sql } from "@/lib/db";
 import { guard } from "@/lib/guard";
 import { newId } from "@/lib/ids";
 import { MAX_TRACKS } from "@/lib/multitrack";
+import { jobSpace, readSpaceKeys } from "@/lib/space-keys";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +26,8 @@ type Job = {
   error: string;
   instrument: string;
   track_name: string;
+  owner_kind: string;
+  owner_id: string;
 };
 
 type TrackAudio = {
@@ -48,7 +51,7 @@ function publicJob(job: Job | undefined) {
 
 async function latestJob(workId: string): Promise<Job | undefined> {
   const rows = await sql<Job>(
-    "select id, remote_job_id, status, error, instrument, track_name from accompany_jobs where work_id = $1 order by created_at desc limit 1",
+    "select id, remote_job_id, status, error, instrument, track_name, owner_kind, owner_id from accompany_jobs where work_id = $1 order by created_at desc limit 1",
     [workId],
   );
   return rows[0];
@@ -74,7 +77,7 @@ async function saveTrack(workId: string, name: string, fileName: string, mime: s
   );
 }
 
-async function finishJob(workId: string, job: Job): Promise<Job> {
+async function finishJob(workId: string, job: Job, key: string): Promise<Job> {
   if (job.status === "succeeded" || job.status === "failed" || job.status === "importing") return job;
 
   let bytes: Buffer;
@@ -95,7 +98,12 @@ async function finishJob(workId: string, job: Job): Promise<Job> {
     mime = mock.mime;
     fileName = mock.fileName;
   } else {
-    const remote = await readAccompaniment(job.remote_job_id);
+    if (!key) {
+      const error = "Este espacio ya no tiene la conexión de Aiode.";
+      await sql("update accompany_jobs set status = 'failed', error = $2, updated_at = CURRENT_TIMESTAMP where id = $1", [job.id, error]);
+      return { ...job, status: "failed", error };
+    }
+    const remote = await readAccompaniment(key, job.remote_job_id);
     if (remote.status === "queued" || remote.status === "running" || remote.status === "finalizing" || remote.status === "cancel_requested") {
       const status = remote.status === "queued" ? "queued" : "started";
       if (status !== job.status) {
@@ -140,24 +148,30 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
   const auth = await guardSetlist(request, id);
   if (auth instanceof Response) return auth;
 
+  const spaceKeys = await readSpaceKeys(auth.space);
   let job = await latestJob(id);
   if (job && (job.status === "queued" || job.status === "started")) {
     try {
-      job = await finishJob(id, job);
+      const owner = await jobSpace(job.owner_kind, job.owner_id, id, auth.space);
+      const jobKeys = await readSpaceKeys(owner);
+      job = await finishJob(id, job, jobKeys.aiode);
     } catch (error) {
       const message = error instanceof Error ? error.message : "No se pudo terminar el instrumento.";
       await sql("update accompany_jobs set status = 'failed', error = $2, updated_at = CURRENT_TIMESTAMP where id = $1", [job.id, message.slice(0, 240)]);
       job = { ...job, status: "failed", error: message };
     }
   }
-  return Response.json({ configured: aiodeReady(), job: publicJob(job) });
+  return Response.json({ configured: aiodeReady(spaceKeys.aiode), job: publicJob(job) });
 }
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
   const auth = await guardSetlist(request, id);
   if (auth instanceof Response) return auth;
-  if (!aiodeReady()) return Response.json({ error: "Falta la clave de Aiode en el servidor." }, { status: 503 });
+  const spaceKeys = await readSpaceKeys(auth.space);
+  if (!aiodeReady(spaceKeys.aiode)) {
+    return Response.json({ error: "Este espacio todavía no tiene la conexión de Aiode." }, { status: 503 });
+  }
 
   const current = await latestJob(id);
   if (current && (current.status === "queued" || current.status === "started" || current.status === "importing")) {
@@ -202,13 +216,13 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
           fileName = `${track.name}.wav`;
         }
         const wav = await toWav(bytes, mime, fileName);
-        const uploaded = await uploadAudio(wav, `${track.name}.wav`);
+        const uploaded = await uploadAudio(spaceKeys.aiode, wav, `${track.name}.wav`);
         contextTracks.push({ id: `ctx_${track.id}`, url: uploaded.url });
         durationMs = Math.max(durationMs, uploaded.durationMs);
       }
       if (durationMs < 3000) return Response.json({ error: "La pista tiene que durar al menos 3 segundos." }, { status: 400 });
       if (durationMs > 360000) return Response.json({ error: "La pista tiene que durar como máximo 6 minutos." }, { status: 400 });
-      remoteId = await startAccompaniment({
+      remoteId = await startAccompaniment(spaceKeys.aiode, {
         instrument,
         tempo,
         durationMs,
@@ -217,8 +231,8 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       });
     }
     await sql(
-      "insert into accompany_jobs (id, work_id, remote_job_id, status, error, instrument, track_name) values ($1, $2, $3, 'queued', '', $4, '')",
-      [jobId, id, remoteId, instrument],
+      "insert into accompany_jobs (id, work_id, remote_job_id, status, error, instrument, track_name, owner_kind, owner_id) values ($1, $2, $3, 'queued', '', $4, '', $5, $6)",
+      [jobId, id, remoteId, instrument, auth.space.kind, auth.space.id],
     );
     return Response.json({ job: { id: jobId, status: "queued", error: "", instrument, trackName: "" } }, { status: 201 });
   } catch (error) {
