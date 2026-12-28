@@ -698,7 +698,7 @@ export default function WorkPage() {
               />
             </label>
             <p className="muted">Music AI separa voz, bajo, batería, guitarra y el resto de instrumentos, y deja cada pista en este multitrack.</p>
-            {!stemReady ? <p className="muted">Este espacio todavía no tiene la conexión de Music AI. Un admin la carga en <Link href="/grupos">Grupos</Link>.</p> : null}
+            {!stemReady ? <p className="muted">Este espacio todavía no tiene la conexión de Music AI. Un admin la carga en <Link href="/grupos">Grupos</Link>. Si falta contratar el servicio, <a href="https://music.ai/dash/auth/signup" target="_blank" rel="noopener noreferrer">crea la cuenta en Music AI</a>.</p> : null}
             {stemStatus ? <p className="muted">{stemStatus}</p> : null}
             {stemError ? <p className="muted">{stemError}</p> : null}
             <button className="btn" type="submit" disabled={stemBusy || !stemReady || tracks.length >= 10}>
@@ -708,7 +708,7 @@ export default function WorkPage() {
           <form className="form" onSubmit={accompany}>
             <h3>Sumar instrumento</h3>
             <p className="muted">Aiode escucha las pistas que ya están y genera batería, bajo o teclas que tocan junto a ellas. La toma original queda en su pista.</p>
-            {!accompanyReady ? <p className="muted">Este espacio todavía no tiene la conexión de Aiode. Un admin la carga en <Link href="/grupos">Grupos</Link>.</p> : null}
+            {!accompanyReady ? <p className="muted">Este espacio todavía no tiene la conexión de Aiode. Un admin la carga en <Link href="/grupos">Grupos</Link>. Si falta contratar el servicio, <a href="https://build.aiode.com/app/signup" target="_blank" rel="noopener noreferrer">crea la cuenta en Aiode</a>.</p> : null}
             <label>
               Instrumento
               <select value={accompanyInstrument} onChange={(event) => setAccompanyInstrument(event.target.value)}>

@@ -57,6 +57,17 @@ export function ApiConnections({ endpoint, title }: { endpoint: string; title: s
       <p className="muted">
         Music AI y Aiode quedan en este espacio. Quienes lo comparten usan la misma conexión, y no se mezcla con otro workflow, banda o cuenta.
       </p>
+      <p className="muted">
+        Si todavía no tienes el servicio, créalo y copia la clave.
+        {" "}
+        <a href="https://music.ai/dash/auth/signup" target="_blank" rel="noopener noreferrer">Crear cuenta en Music AI</a>
+        {" · "}
+        <a href="https://music.ai/pricing/" target="_blank" rel="noopener noreferrer">Planes de Music AI</a>
+        {" · "}
+        <a href="https://build.aiode.com/app/signup" target="_blank" rel="noopener noreferrer">Crear cuenta en Aiode</a>
+        {" · "}
+        <a href="https://build.aiode.com/#pricing" target="_blank" rel="noopener noreferrer">Planes de Aiode</a>
+      </p>
       {error ? <p className="muted">{error}</p> : null}
       {saved ? <p className="muted">{saved}</p> : null}
       <p className="muted">
