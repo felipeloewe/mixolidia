@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const API = "https://api.music.ai/v1";
-export const MAX_STEM_BYTES = 80 * 1024 * 1024;
+export const MAX_STEM_BYTES = 120 * 1024 * 1024;
 
 const STEM_LABELS: Record<string, string> = {
   vocals: "Voz",
