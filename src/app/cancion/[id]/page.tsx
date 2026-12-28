@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { usePlayer } from "@/components/player";
 import { siteKind } from "@/lib/hosts";
@@ -88,6 +88,17 @@ export default function WorkPage() {
   const [stemStatus, setStemStatus] = useState("");
   const [stemKey, setStemKey] = useState(0);
   const [stemReady, setStemReady] = useState(true);
+  const [recordName, setRecordName] = useState("");
+  const [recording, setRecording] = useState(false);
+  const [recordSeconds, setRecordSeconds] = useState(0);
+  const [recordBlob, setRecordBlob] = useState<Blob | null>(null);
+  const [recordUrl, setRecordUrl] = useState("");
+  const [recordError, setRecordError] = useState("");
+  const [recordBusy, setRecordBusy] = useState(false);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const recordStreamRef = useRef<MediaStream | null>(null);
+  const recordChunksRef = useRef<Blob[]>([]);
+  const recordTimerRef = useRef<number>(0);
 
   async function load() {
     const response = await fetch(`/api/works/${params.id}`);
@@ -184,7 +195,14 @@ export default function WorkPage() {
   useEffect(() => {
     setSetlistApp(siteKind(window.location.host) === "setlist");
     void load();
+    return () => stopRecordHardware();
   }, [params.id]);
+
+  useEffect(() => {
+    return () => {
+      if (recordUrl) URL.revokeObjectURL(recordUrl);
+    };
+  }, [recordUrl]);
 
   async function saveCatalog(event: FormEvent) {
     event.preventDefault();
@@ -245,6 +263,104 @@ export default function WorkPage() {
     }
     setStemStatus("Separando pistas…");
     await watchStems();
+  }
+
+  function stopRecordHardware() {
+    if (recordTimerRef.current) window.clearInterval(recordTimerRef.current);
+    recordTimerRef.current = 0;
+    if (recorderRef.current && recorderRef.current.state !== "inactive") recorderRef.current.stop();
+    recorderRef.current = null;
+    recordStreamRef.current?.getTracks().forEach((track) => track.stop());
+    recordStreamRef.current = null;
+  }
+
+  function recorderMime(): string {
+    const types = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"];
+    return types.find((type) => MediaRecorder.isTypeSupported(type)) ?? "";
+  }
+
+  async function startRecording() {
+    setRecordError("");
+    if (!recordName.trim()) {
+      setRecordError("Ponle nombre a la pista.");
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      setRecordError("Este navegador no puede grabar audio.");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true },
+      });
+      const mime = recorderMime();
+      const recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+      recordChunksRef.current = [];
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) recordChunksRef.current.push(event.data);
+      };
+      recorder.onstop = () => {
+        const type = recorder.mimeType || mime || "audio/webm";
+        const blob = new Blob(recordChunksRef.current, { type });
+        setRecordBlob(blob);
+        setRecordUrl((current) => {
+          if (current) URL.revokeObjectURL(current);
+          return URL.createObjectURL(blob);
+        });
+        stream.getTracks().forEach((track) => track.stop());
+        recordStreamRef.current = null;
+        setRecording(false);
+      };
+      recordStreamRef.current = stream;
+      recorderRef.current = recorder;
+      setRecordBlob(null);
+      setRecordSeconds(0);
+      recorder.start();
+      setRecording(true);
+      recordTimerRef.current = window.setInterval(() => setRecordSeconds((value) => value + 1), 1000);
+    } catch {
+      setRecordError("No se pudo usar el micrófono. Revisa el permiso del navegador.");
+    }
+  }
+
+  function stopRecording() {
+    if (recordTimerRef.current) window.clearInterval(recordTimerRef.current);
+    recordTimerRef.current = 0;
+    if (recorderRef.current && recorderRef.current.state !== "inactive") recorderRef.current.stop();
+  }
+
+  async function saveRecording(event: FormEvent) {
+    event.preventDefault();
+    if (!recordBlob) {
+      setRecordError("Graba la pista antes de guardarla.");
+      return;
+    }
+    const name = recordName.trim();
+    if (!name) {
+      setRecordError("Ponle nombre a la pista.");
+      return;
+    }
+    setRecordBusy(true);
+    setRecordError("");
+    const ext = recordBlob.type.includes("mp4") ? "m4a" : recordBlob.type.includes("ogg") ? "ogg" : "webm";
+    const body = new FormData();
+    body.set("name", name);
+    body.set("file", new File([recordBlob], `${name}.${ext}`, { type: recordBlob.type || "audio/webm" }));
+    const response = await fetch(`/api/works/${params.id}/tracks`, { method: "POST", body });
+    const data = (await response.json()) as { error?: string };
+    setRecordBusy(false);
+    if (!response.ok) {
+      setRecordError(data.error ?? "No se pudo guardar la grabación.");
+      return;
+    }
+    setRecordName("");
+    setRecordBlob(null);
+    setRecordUrl((current) => {
+      if (current) URL.revokeObjectURL(current);
+      return "";
+    });
+    setRecordSeconds(0);
+    await loadTracks();
   }
 
   async function uploadTrack(event: FormEvent) {
@@ -473,6 +589,29 @@ export default function WorkPage() {
             {stemError ? <p className="muted">{stemError}</p> : null}
             <button className="btn" type="submit" disabled={stemBusy || !stemReady || tracks.length >= 10}>
               {tracks.length >= 10 ? "Ya hay 10 pistas" : stemBusy ? "Separando…" : "Separar pistas"}
+            </button>
+          </form>
+          <form className="form" onSubmit={saveRecording}>
+            <h3>Grabar pista</h3>
+            <p className="muted">Graba voz, guitarra u otro instrumento y déjala directo en este multitrack. Con audífonos, la toma queda más limpia si estás escuchando las otras pistas.</p>
+            <label>
+              Nombre de la pista grabada
+              <input value={recordName} onChange={(event) => setRecordName(event.target.value)} placeholder="Voz, guitarra, bajo…" disabled={recording} />
+            </label>
+            <div className="row">
+              {recording ? (
+                <button className="danger" type="button" onClick={stopRecording}>Detener grabación</button>
+              ) : (
+                <button className="btn" type="button" onClick={() => void startRecording()} disabled={recordBusy || tracks.length >= 10}>
+                  {tracks.length >= 10 ? "Ya hay 10 pistas" : "Grabar"}
+                </button>
+              )}
+              <span className="muted">{recording ? `Grabando ${recordSeconds}s` : recordBlob ? `Toma lista · ${recordSeconds}s` : "Sin toma"}</span>
+            </div>
+            {recordUrl ? <audio controls src={recordUrl} /> : null}
+            {recordError ? <p className="muted">{recordError}</p> : null}
+            <button className="btn" type="submit" disabled={recordBusy || recording || !recordBlob || tracks.length >= 10}>
+              {recordBusy ? "Guardando…" : "Guardar grabación"}
             </button>
           </form>
           <form className="form" onSubmit={uploadTrack}>

@@ -172,6 +172,7 @@ label { display: grid; gap: 6px; color: var(--ink); font-size: 14px; font-weight
 .mixer label { gap: 4px; }
 .mixer input[type="range"] { width: 100%; accent-color: var(--blue); }
 .mixer output { font-weight: 700; }
+.stack h3 { margin: 0; font-size: 18px; }
 .track-volume { margin-top: 8px; }
 .track-volume input[type="range"] { width: 100%; accent-color: var(--blue); }
 .track-faders {
