@@ -82,6 +82,12 @@ export default function WorkPage() {
   const [trackError, setTrackError] = useState("");
   const [trackBusy, setTrackBusy] = useState(false);
   const [trackKey, setTrackKey] = useState(0);
+  const [stemFile, setStemFile] = useState<File | null>(null);
+  const [stemError, setStemError] = useState("");
+  const [stemBusy, setStemBusy] = useState(false);
+  const [stemStatus, setStemStatus] = useState("");
+  const [stemKey, setStemKey] = useState(0);
+  const [stemReady, setStemReady] = useState(true);
 
   async function load() {
     const response = await fetch(`/api/works/${params.id}`);
@@ -109,6 +115,59 @@ export default function WorkPage() {
     }
     const data = (await response.json()) as { tracks: SongTrack[] };
     setTracks(data.tracks);
+    const stems = await fetch(`/api/works/${params.id}/stems`);
+    if (!stems.ok) return;
+    const stemData = (await stems.json()) as { configured?: boolean; job?: { status: string; error: string } | null };
+    setStemReady(stemData.configured !== false);
+    if (stemData.job?.status === "queued" || stemData.job?.status === "started" || stemData.job?.status === "importing") {
+      setStemBusy(true);
+      setStemStatus("Separando pistas…");
+      void watchStems();
+    } else if (stemData.job?.status === "failed") {
+      setStemError(stemData.job.error || "No se pudieron separar las pistas.");
+    } else if (stemData.job?.status === "succeeded") {
+      const again = await fetch(`/api/works/${params.id}/tracks`);
+      if (again.ok) {
+        const next = (await again.json()) as { tracks: SongTrack[] };
+        setTracks(next.tracks);
+      }
+    }
+  }
+
+  async function watchStems() {
+    for (let attempt = 0; attempt < 120; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+      const response = await fetch(`/api/works/${params.id}/stems`);
+      const data = (await response.json()) as { error?: string; job?: { status: string; error: string } | null };
+      if (!response.ok) {
+        setStemBusy(false);
+        setStemStatus("");
+        setStemError(data.error ?? "No se pudo seguir la separación.");
+        return;
+      }
+      if (data.job?.status === "succeeded") {
+        setStemBusy(false);
+        setStemStatus("Las pistas separadas ya están en el multitrack.");
+        setStemFile(null);
+        setStemKey((value) => value + 1);
+        const tracksResponse = await fetch(`/api/works/${params.id}/tracks`);
+        if (tracksResponse.ok) {
+          const tracksData = (await tracksResponse.json()) as { tracks: SongTrack[] };
+          setTracks(tracksData.tracks);
+        }
+        return;
+      }
+      if (data.job?.status === "failed") {
+        setStemBusy(false);
+        setStemStatus("");
+        setStemError(data.job.error || "No se pudieron separar las pistas.");
+        return;
+      }
+      setStemStatus(data.job?.status === "importing" ? "Guardando las pistas separadas…" : "Separando pistas…");
+    }
+    setStemBusy(false);
+    setStemStatus("");
+    setStemError("La separación está tardando más de lo esperado. Vuelve a abrir la canción en un rato.");
   }
 
   async function loadArtists(nextStyle: string) {
@@ -163,6 +222,29 @@ export default function WorkPage() {
       return;
     }
     await load();
+  }
+
+  async function separateStems(event: FormEvent) {
+    event.preventDefault();
+    if (!stemFile) {
+      setStemError("Elige un archivo MP3 o WAV.");
+      return;
+    }
+    setStemBusy(true);
+    setStemError("");
+    setStemStatus("Subiendo el archivo…");
+    const body = new FormData();
+    body.set("file", stemFile);
+    const response = await fetch(`/api/works/${params.id}/stems`, { method: "POST", body });
+    const data = (await response.json()) as { error?: string };
+    if (!response.ok) {
+      setStemBusy(false);
+      setStemStatus("");
+      setStemError(data.error ?? "No se pudo empezar la separación.");
+      return;
+    }
+    setStemStatus("Separando pistas…");
+    await watchStems();
   }
 
   async function uploadTrack(event: FormEvent) {
@@ -375,6 +457,24 @@ export default function WorkPage() {
         <section className="card stack">
           <h2>Multitrack</h2>
           <p className="muted">Hasta 10 pistas de la misma canción. El volumen queda horizontal. Graves, medios y agudos van en columnas, con dos frecuencias cada uno.</p>
+          <form className="form" onSubmit={separateStems}>
+            <label>
+              Separar un MP3 o WAV
+              <input
+                key={stemKey}
+                type="file"
+                accept="audio/mpeg,audio/wav,.mp3,.wav"
+                onChange={(event) => setStemFile(event.target.files?.[0] ?? null)}
+              />
+            </label>
+            <p className="muted">Music AI separa voz, bajo, batería, guitarra y el resto de instrumentos, y deja cada pista en este multitrack.</p>
+            {!stemReady ? <p className="muted">Falta la clave de Music AI en el servidor.</p> : null}
+            {stemStatus ? <p className="muted">{stemStatus}</p> : null}
+            {stemError ? <p className="muted">{stemError}</p> : null}
+            <button className="btn" type="submit" disabled={stemBusy || !stemReady || tracks.length >= 10}>
+              {tracks.length >= 10 ? "Ya hay 10 pistas" : stemBusy ? "Separando…" : "Separar pistas"}
+            </button>
+          </form>
           <form className="form" onSubmit={uploadTrack}>
             <label>
               Nombre de la pista

@@ -20,7 +20,7 @@ Mochy Music se revisó como referencia de reproductor. Su código es una app And
 - Workflows familiares y bandas, con admins que invitan integrantes
 - Entrada con clave, recuperación de clave y código de acceso enviado por correo
 
-La portada, el alta de cuentas y el ingreso viven en `mixolidia.cl`. Después de entrar, la biblioteca está en `playlist.mixolidia.cl`. Setlist, con covers y temas propios, está en `setlist.mixolidia.cl` y el superadmin habilita esa app por cuenta. En cada canción de Setlist se pueden subir hasta 10 pistas y reproducirlas juntas. Cada pista tiene volumen horizontal y dos columnas de graves, medios y agudos, cada una en una frecuencia distinta. Los correos salen desde `usuarios@mixolidia.cl`.
+La portada, el alta de cuentas y el ingreso viven en `mixolidia.cl`. Después de entrar, la biblioteca está en `playlist.mixolidia.cl`. Setlist, con covers y temas propios, está en `setlist.mixolidia.cl` y el superadmin habilita esa app por cuenta. En cada canción de Setlist se pueden subir hasta 10 pistas y reproducirlas juntas. Cada pista tiene volumen horizontal y dos columnas de graves, medios y agudos, cada una en una frecuencia distinta. También se puede subir un MP3 o un WAV y Music AI lo separa en pistas. La clave va en `MUSIC_AI_API_KEY`. Los correos salen desde `usuarios@mixolidia.cl`.
 
 Los archivos de audio se guardan en la base de la aplicación, con un tope de 25 MB por versión. Si una canción no tiene archivo, se puede escuchar con el reproductor oficial de Spotify o de YouTube.
 
@@ -37,4 +37,4 @@ Abre `http://localhost:3000`.
 
 La app declara Postgres en `cursor-app.json`. El build aplica `migrations/` y carga el repertorio de ejemplo solo si la biblioteca está vacía.
 
-En el hosting de `playlist.mixolidia.cl` la app usa MySQL, con `MYSQL_HOST`, `MYSQL_DATABASE`, `MYSQL_USER` y `MYSQL_PASSWORD`. El proceso Node escucha solo en el servidor y Apache lo publica por HTTPS.
+En el hosting de `playlist.mixolidia.cl` la app usa MySQL, con `MYSQL_HOST`, `MYSQL_DATABASE`, `MYSQL_USER` y `MYSQL_PASSWORD`. La separación de pistas usa `MUSIC_AI_API_KEY`. El proceso Node escucha solo en el servidor y Apache lo publica por HTTPS.
