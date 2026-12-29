@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { usePlayer } from "@/components/player";
+import { siteKind } from "@/lib/hosts";
 
 type Work = {
   id: string;
@@ -36,6 +37,11 @@ export default function LibraryPage() {
   const [error, setError] = useState("");
   const [pendingDelete, setPendingDelete] = useState<Work | null>(null);
   const confirmRef = useRef<HTMLElement | null>(null);
+  const [karaokeApp, setKaraokeApp] = useState(false);
+
+  useEffect(() => {
+    setKaraokeApp(siteKind(window.location.host) === "karaoke");
+  }, []);
 
   useEffect(() => {
     if (pendingDelete) confirmRef.current?.scrollIntoView({ block: "center" });
@@ -230,6 +236,12 @@ export default function LibraryPage() {
                   </div>
                 </div>
                 <div className="actions">
+                  {karaokeApp ? (
+                    <>
+                      <Link className="btn" href={`/karaoke/${work.id}?modo=pista`}>Cantar sobre la pista</Link>
+                      <Link className="ghost" href={`/karaoke/${work.id}?modo=memoria`}>Ayuda de memoria</Link>
+                    </>
+                  ) : null}
                   <button
                     className="btn"
                     type="button"

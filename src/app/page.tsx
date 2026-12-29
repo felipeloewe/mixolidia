@@ -8,6 +8,6 @@ export default async function HomePage() {
   const headerStore = await headers();
   const host = headerStore.get("x-forwarded-host") || headerStore.get("host") || "";
   if (siteKind(host) === "setlist") return <SetlistLibrary />;
-  if (siteKind(host) === "playlist") return <LibraryPage />;
+  if (siteKind(host) === "playlist" || siteKind(host) === "karaoke") return <LibraryPage />;
   return <Landing />;
 }

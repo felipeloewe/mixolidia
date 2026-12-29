@@ -1,4 +1,4 @@
-export type SiteKind = "home" | "playlist" | "setlist" | "local";
+export type SiteKind = "home" | "playlist" | "setlist" | "karaoke" | "local";
 export type AppId = "playlist" | "setlist";
 
 export function hostnameOf(host: string): string {
@@ -10,11 +10,16 @@ export function siteKind(host: string): SiteKind {
   if (name === "mixolidia.cl" || name === "www.mixolidia.cl") return "home";
   if (name === "playlist.mixolidia.cl" || name === "playlist.localhost") return "playlist";
   if (name === "setlist.mixolidia.cl" || name === "www.setlist.mixolidia.cl" || name === "setlist.localhost") return "setlist";
+  if (name === "karaoke.mixolidia.cl" || name === "www.karaoke.mixolidia.cl" || name === "karaoke.localhost") return "karaoke";
   return "local";
 }
 
 export function appOf(host: string): AppId {
   return siteKind(host) === "setlist" ? "setlist" : "playlist";
+}
+
+export function isKaraokeHost(host: string): boolean {
+  return siteKind(host) === "karaoke";
 }
 
 export function requestHost(request: Request): string {
@@ -43,9 +48,18 @@ export function setlistOrigin(host: string): string {
   return "https://setlist.mixolidia.cl";
 }
 
+export function karaokeOrigin(host: string): string {
+  const kind = siteKind(host);
+  if (kind === "local" || hostnameOf(host).endsWith(".localhost")) return localOrigin(host, "karaoke.localhost");
+  return "https://karaoke.mixolidia.cl";
+}
+
 export function afterLoginPath(host: string): string {
   if (siteKind(host) === "setlist") {
     return hostnameOf(host).endsWith(".localhost") ? "/" : `${setlistOrigin(host)}/`;
+  }
+  if (siteKind(host) === "karaoke") {
+    return hostnameOf(host).endsWith(".localhost") ? "/" : `${karaokeOrigin(host)}/`;
   }
   return siteKind(host) === "local" ? "/biblioteca" : `${playlistOrigin(host) || ""}/`;
 }
@@ -65,6 +79,7 @@ export const APP_PREFIXES = [
   "/setlists",
   "/setlist",
   "/cancion",
+  "/karaoke",
   "/grupos",
   "/admin",
   "/registro",

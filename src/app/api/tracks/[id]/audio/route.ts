@@ -1,13 +1,16 @@
 import { trackVisible } from "@/lib/access";
 import { sql } from "@/lib/db";
 import { guard } from "@/lib/guard";
+import { isKaraokeHost, requestHost } from "@/lib/hosts";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
   const auth = await guard(request);
   if (auth instanceof Response) return auth;
-  if (auth.app !== "setlist") return new Response("El multitrack está en Setlist.", { status: 404 });
+  if (auth.app !== "setlist" && !isKaraokeHost(requestHost(request))) {
+    return new Response("El multitrack está en Setlist.", { status: 404 });
+  }
   const { id } = await context.params;
   if (!(await trackVisible(id, auth.space, auth.app))) return new Response("No está esa pista.", { status: 404 });
   const rows = await sql<{ mime_type: string; audio: Buffer; file_name: string }>(

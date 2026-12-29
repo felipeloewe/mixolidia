@@ -3,6 +3,7 @@ import Link from "next/link";
 const features = [
   { color: "blue", title: "Tu biblioteca", text: "Guarda canciones propias, con artista y estilo, y varias versiones de cada una." },
   { color: "magenta", title: "Playlists y setlists", text: "Arma lo que quieres escuchar y el orden del show, con notas para el escenario." },
+  { color: "orange", title: "Karaoke", text: "Canta sobre la pista o usa la letra como ayuda de memoria, con las mismas canciones y playlists." },
   { color: "teal", title: "Workflows y bandas", text: "Un workflow funciona como grupo familiar. Una banda reúne a quienes tocan juntos. También puedes usar Mixolidia solo." },
   { color: "orange", title: "Entrada con tu correo", text: "Puedes entrar con tu clave o pedir un código de acceso que Mixolidia envía a tu correo." },
 ];

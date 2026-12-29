@@ -16,7 +16,7 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(target);
   }
 
-  if ((kind === "playlist" || kind === "setlist") && (pathname === "/" || isAuthPath(pathname))) {
+  if ((kind === "playlist" || kind === "setlist" || kind === "karaoke") && (pathname === "/" || isAuthPath(pathname))) {
     if (!signedIn && pathname === "/") {
       return NextResponse.redirect(login);
     }
@@ -25,7 +25,7 @@ export function middleware(request: NextRequest) {
     }
   }
 
-  if ((kind === "playlist" || kind === "setlist") && isAppPath(pathname) && !signedIn) {
+  if ((kind === "playlist" || kind === "setlist" || kind === "karaoke") && isAppPath(pathname) && !signedIn) {
     return NextResponse.redirect(login);
   }
 
@@ -37,7 +37,7 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL("/entrar", request.url));
   }
 
-  if (kind === "setlist" && localName && pathname === "/" && !signedIn) {
+  if ((kind === "setlist" || kind === "karaoke") && localName && pathname === "/" && !signedIn) {
     return NextResponse.redirect(login);
   }
 

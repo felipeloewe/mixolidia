@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { usePlayer } from "@/components/player";
+import { siteKind } from "@/lib/hosts";
 
 type Item = {
   id: string;
@@ -32,6 +33,7 @@ export default function PlaylistPage() {
   const [versions, setVersions] = useState<Version[]>([]);
   const [versionId, setVersionId] = useState("");
   const [error, setError] = useState("");
+  const [karaokeApp, setKaraokeApp] = useState(false);
 
   async function load() {
     const [playlistResponse, versionsResponse] = await Promise.all([
@@ -51,6 +53,7 @@ export default function PlaylistPage() {
   }
 
   useEffect(() => {
+    setKaraokeApp(siteKind(window.location.host) === "karaoke");
     void load();
   }, [params.id]);
 
@@ -107,6 +110,7 @@ export default function PlaylistPage() {
           Escuchar playlist
         </button>
         <Link className="btn" href={`/playlist/${params.id}/dj`}>Opción DJ</Link>
+        {karaokeApp ? <Link className="ghost" href={`/playlist/${params.id}/karaoke`}>Presentar karaoke</Link> : null}
       </div>
       <div className="card form">
         <label>

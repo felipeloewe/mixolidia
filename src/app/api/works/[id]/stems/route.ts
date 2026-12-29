@@ -15,6 +15,11 @@ import {
 } from "@/lib/music-ai";
 import { MAX_TRACKS } from "@/lib/multitrack";
 import { jobSpace, readSpaceKeys } from "@/lib/space-keys";
+import { isKaraokeHost, requestHost } from "@/lib/hosts";
+
+function stemsAllowed(request: Request, app: string) {
+  return app === "setlist" || isKaraokeHost(requestHost(request));
+}
 
 export const dynamic = "force-dynamic";
 
@@ -120,7 +125,7 @@ async function finishJob(workId: string, job: StemJob, key: string): Promise<Ste
 export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
   const auth = await guard(request);
   if (auth instanceof Response) return auth;
-  if (auth.app !== "setlist") return Response.json({ error: "La separación de pistas está en Setlist." }, { status: 404 });
+  if (!stemsAllowed(request, auth.app)) return Response.json({ error: "La separación de pistas está en Setlist." }, { status: 404 });
   const { id } = await context.params;
   if (!(await workVisible(id, auth.space, auth.app))) return Response.json({ error: "No está esa canción." }, { status: 404 });
 
@@ -143,7 +148,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
   const auth = await guard(request);
   if (auth instanceof Response) return auth;
-  if (auth.app !== "setlist") return Response.json({ error: "La separación de pistas está en Setlist." }, { status: 404 });
+  if (!stemsAllowed(request, auth.app)) return Response.json({ error: "La separación de pistas está en Setlist." }, { status: 404 });
   const { id } = await context.params;
   if (!(await workVisible(id, auth.space, auth.app))) return Response.json({ error: "No está esa canción." }, { status: 404 });
   const spaceKeys = await readSpaceKeys(auth.space);

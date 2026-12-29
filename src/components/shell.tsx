@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import { isAuthPath, playlistOrigin, setlistOrigin, siteKind } from "@/lib/hosts";
+import { isAuthPath, karaokeOrigin, playlistOrigin, setlistOrigin, siteKind } from "@/lib/hosts";
 
 const playlistLinks = [
   { href: "/", label: "Biblioteca", localHref: "/biblioteca" },
@@ -41,18 +41,21 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   const kind = siteKind(host);
   const setlistApp = kind === "setlist";
-  const appHost = kind === "playlist" || kind === "setlist";
+  const karaokeApp = kind === "karaoke";
+  const appHost = kind === "playlist" || kind === "setlist" || kind === "karaoke";
   const publicPage = pathname === "/" && !appHost ? true : isAuthPath(pathname) || pathname === "/pendiente";
   const links = setlistApp ? setlistLinks : playlistLinks;
 
   useEffect(() => {
     document.body.classList.toggle("live-mode", live);
     document.body.classList.toggle("app-setlist", setlistApp);
+    document.body.classList.toggle("app-karaoke", karaokeApp);
     return () => {
       document.body.classList.remove("live-mode");
       document.body.classList.remove("app-setlist");
+      document.body.classList.remove("app-karaoke");
     };
-  }, [live, setlistApp]);
+  }, [live, setlistApp, karaokeApp]);
 
   useEffect(() => {
     if (!host || publicPage || live) return;
@@ -130,9 +133,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  const switchHref = setlistApp ? playlistOrigin(host) || "/" : setlistOrigin(host);
-  const switchLabel = setlistApp ? "Ir a Playlist" : "Ir a Setlist";
-  const showSwitch = setlistApp || Boolean(me?.setlistAllowed || me?.user.setlist_access || me?.user.is_superadmin);
+  const showSetlist = Boolean(me?.setlistAllowed || me?.user.setlist_access || me?.user.is_superadmin);
 
   return (
     <div className="shell">
@@ -141,7 +142,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <div className="brand">
             Mixo<span>lidia</span>
           </div>
-          <p className="lede">{setlistApp ? "Covers, temas propios y el orden del show." : "Tu música, tus versiones y el orden del show."}</p>
+          <p className="lede">{setlistApp ? "Covers, temas propios y el orden del show." : karaokeApp ? "Pista, ayuda de memoria y presentación DJ." : "Tu música, tus versiones y el orden del show."}</p>
         </div>
         <div className="account">
           {me ? <strong>{me.user.name}</strong> : null}
@@ -158,7 +159,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
               ))}
             </select>
           ) : null}
-          {showSwitch ? <a className="btn" href={switchHref}>{switchLabel}</a> : null}
+          {kind !== "playlist" ? <a className="btn" href={playlistOrigin(host) || "/"}>Ir a Playlist</a> : null}
+          {kind !== "karaoke" ? <a className="btn" href={karaokeOrigin(host)}>Ir a Karaoke</a> : null}
+          {kind !== "setlist" && showSetlist ? <a className="btn" href={setlistOrigin(host)}>Ir a Setlist</a> : null}
           <Link href="/registro">Registro</Link>
           {me?.user.is_superadmin ? <Link href="/admin">Admin</Link> : null}
           <button className="ghost" type="button" onClick={() => void logout()}>Salir</button>

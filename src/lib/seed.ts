@@ -204,6 +204,35 @@ export async function seedSetlistIfEmpty(): Promise<void> {
   );
 }
 
+export async function seedKaraokeLyrics(): Promise<void> {
+  const works = await sql<{ id: string }>("select id from works where id = 'work_puerto'");
+  if (!works[0]) return;
+  const samples = [
+    {
+      id: "work_puerto",
+      singer: "solista",
+      lyrics: "El puerto guarda la luz\nY el ensayo empieza otra vez\nSi se me olvida el verso\nLa pantalla me lo devuelve",
+    },
+    {
+      id: "work_luz",
+      singer: "grupo",
+      lyrics: "Ana: Luz de ensayo, quédate\nLuis: Que el cover no se apague\nAna: Si falta la palabra\nLuis: La memoria sigue el compás",
+    },
+    {
+      id: "work_tren",
+      singer: "solista",
+      lyrics: "Último tren, no te vayas\nTodavía queda una estrofa\nCanto sobre la pista\nY el estribillo vuelve solo",
+    },
+  ];
+  const conflict = usingMysql() ? "" : " on conflict (work_id) do nothing";
+  for (const sample of samples) {
+    await sql(
+      `${insertIgnore("karaoke_lyrics")} (work_id, lyrics, singer_mode) values ($1, $2, $3)${conflict}`,
+      [sample.id, sample.lyrics, sample.singer],
+    );
+  }
+}
+
 export async function seedSetlistTracksIfEmpty(): Promise<void> {
   const works = await sql<{ id: string }>("select id from works where id = 'work_set_cover'");
   if (!works[0]) return;

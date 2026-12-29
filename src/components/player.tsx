@@ -19,6 +19,8 @@ type PlayerApi = {
   queue: Track[];
   index: number;
   playing: boolean;
+  progress: number;
+  duration: number;
   playQueue: (tracks: Track[], start?: number) => void;
   playDj: (tracks: DjTrack[], crossfade: number, transition: DjTransition) => void;
   playMultitrack: (song: { title: string; artist: string; tracks: MultiTrack[] }) => void;
@@ -203,6 +205,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       queue,
       index,
       playing,
+      progress,
+      duration,
       playQueue(tracks, start = 0) {
         djRef.current?.stop();
         multiRef.current?.stop();
@@ -307,7 +311,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         load(queueRef.current[prevIndex], true);
       },
     }),
-    [queue, index, playing, current],
+    [queue, index, playing, progress, duration, current],
   );
 
   return (

@@ -75,6 +75,10 @@ export default function WorkPage() {
   const [youtubeUrl, setYoutubeUrl] = useState("");
   const [linkError, setLinkError] = useState("");
   const [setlistApp, setSetlistApp] = useState(false);
+  const [karaokeApp, setKaraokeApp] = useState(false);
+  const [karaokeLyrics, setKaraokeLyrics] = useState("");
+  const [singerMode, setSingerMode] = useState("solista");
+  const [karaokeSaved, setKaraokeSaved] = useState("");
   const [songKind, setSongKind] = useState("cover");
   const [artistName, setArtistName] = useState("");
   const [tracks, setTracks] = useState<SongTrack[]>([]);
@@ -305,8 +309,18 @@ export default function WorkPage() {
   }
 
   useEffect(() => {
+    const karaoke = siteKind(window.location.host) === "karaoke";
     setSetlistApp(siteKind(window.location.host) === "setlist");
+    setKaraokeApp(karaoke);
     void load();
+    if (karaoke) {
+      void fetch(`/api/works/${params.id}/karaoke`).then(async (response) => {
+        if (!response.ok) return;
+        const data = (await response.json()) as { lyrics?: string; singerMode?: string };
+        setKaraokeLyrics(data.lyrics ?? "");
+        setSingerMode(data.singerMode === "grupo" ? "grupo" : "solista");
+      });
+    }
     return () => stopRecordHardware();
   }, [params.id]);
 
@@ -597,6 +611,51 @@ export default function WorkPage() {
       </div>
 
       {setlistApp ? <SongStudio workId={work.id} /> : null}
+
+      {karaokeApp ? (
+        <section className="card form">
+          <h2>Karaoke</h2>
+          <p className="muted">La misma canción de Playlist. Cantar sobre la pista usa el acompañamiento. La ayuda de memoria muestra la letra para un cover en vivo.</p>
+          <div className="row">
+            <Link className="btn" href={`/karaoke/${work.id}?modo=pista`}>Cantar sobre la pista</Link>
+            <Link className="ghost" href={`/karaoke/${work.id}?modo=memoria`}>Ayuda de memoria</Link>
+          </div>
+          <label>
+            Quién canta
+            <select value={singerMode} onChange={(event) => setSingerMode(event.target.value)}>
+              <option value="solista">Solista</option>
+              <option value="grupo">Grupo</option>
+            </select>
+          </label>
+          <label>
+            Letra
+            <textarea
+              value={karaokeLyrics}
+              onChange={(event) => setKaraokeLyrics(event.target.value)}
+              rows={8}
+              placeholder={singerMode === "grupo" ? "Ana: primera línea\nLuis: segunda línea" : "Una línea por frase"}
+            />
+          </label>
+          <p className="muted">En grupo, empieza la línea con el nombre y dos puntos para marcar quién canta.</p>
+          {karaokeSaved ? <p className="muted">{karaokeSaved}</p> : null}
+          <button
+            className="btn"
+            type="button"
+            onClick={() => {
+              void fetch(`/api/works/${work.id}/karaoke`, {
+                method: "PUT",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ lyrics: karaokeLyrics, singerMode }),
+              }).then(async (response) => {
+                const data = (await response.json()) as { error?: string };
+                setKaraokeSaved(response.ok ? "Letra guardada." : data.error ?? "No se pudo guardar la letra.");
+              });
+            }}
+          >
+            Guardar letra
+          </button>
+        </section>
+      ) : null}
 
       <form className="card form" onSubmit={saveCatalog}>
         <h2>{setlistApp ? "Tipo y artista" : "Artista y estilo"}</h2>

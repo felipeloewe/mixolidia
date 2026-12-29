@@ -80,6 +80,7 @@ export async function ready(): Promise<void> {
     await mod.linkWorksToCatalog();
     await mod.seedSetlistIfEmpty();
     await mod.seedSetlistTracksIfEmpty();
+    await mod.seedKaraokeLyrics();
   });
   await seedState.mixolidiaSeed;
 }
